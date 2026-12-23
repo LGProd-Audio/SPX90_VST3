@@ -3,52 +3,45 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 
-// ==============================================================================
-// Vu-metre LED vertical stereo (10 LEDs par canal, style SPX90)
-// ==============================================================================
-class SPX90LedMeter : public juce::Component
-{
-public:
-    SPX90LedMeter(const juce::String& labelText);
-    void setLevels(float leftLinear, float rightLinear);
-    void paint(juce::Graphics& g) override;
-
-private:
-    juce::String title;
-    float levelDbL = -60.0f;
-    float levelDbR = -60.0f;
-};
-
-// ==============================================================================
-// Touche poussoir style Yamaha SPX90 avec LED rectangulaire integree
-// ==============================================================================
-class SPX90PushButton : public juce::TextButton
-{
-public:
-    SPX90PushButton(const juce::String& text, juce::Colour activeLedColor);
-    void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
-
-private:
-    juce::Colour ledColour;
-};
-
-// ==============================================================================
-// LookAndFeel personnalise pour les potentiometres rotatifs SPX90
-// ==============================================================================
 class SPX90LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
-                          float sliderPos, const float rotaryStartAngle,
-                          const float rotaryEndAngle, juce::Slider& slider) override;
+    SPX90LookAndFeel();
+    void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
+                           float sliderPos, const float rotaryStartAngle,
+                           const float rotaryEndAngle, juce::Slider& slider) override;
+    void drawButtonBackground (juce::Graphics& g, juce::Button& button,
+                               const juce::Colour& backgroundColour,
+                               bool shouldDrawButtonAsHighlighted,
+                               bool shouldDrawButtonAsDown) override;
 };
 
-// ==============================================================================
-// Editeur principal (Facade Rack 19" Yamaha SPX90)
-// ==============================================================================
-class SPX90_DSPAudioProcessorEditor : public juce::AudioProcessorEditor,
-                                      private juce::Timer,
-                                      private juce::AudioProcessorValueTreeState::Listener
+class SPX90LevelMeter : public juce::Component
+{
+public:
+    SPX90LevelMeter (const juce::String& titleText);
+    void setLevels (float newLevelL, float newLevelR);
+    void paint (juce::Graphics& g) override;
+
+private:
+    juce::String title;
+    float levelL = 0.0f;
+    float levelR = 0.0f;
+};
+
+class SPX90PushButton : public juce::TextButton
+{
+public:
+    SPX90PushButton (const juce::String& name, juce::Colour ledCol);
+    void paintButton (juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+
+private:
+    juce::Colour ledColor;
+};
+
+class SPX90_DSPAudioProcessorEditor  : public juce::AudioProcessorEditor,
+                                       private juce::Timer,
+                                       private juce::AudioProcessorValueTreeState::Listener
 {
 public:
     SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProcessor&);
@@ -62,47 +55,26 @@ private:
     void timerCallback() override;
     void parameterChanged (const juce::String& parameterID, float newValue) override;
     void updateLCDDisplay();
-    void updateKnobLabelsForPreset();
 
     SPX90_DSPAudioProcessor& audioProcessor;
-    juce::ComponentBoundsConstrainer resizeConstrainer;
-    std::unique_ptr<juce::ResizableCornerComponent> resizerCorner;
-    SPX90LookAndFeel spxLookAndFeel;
+    SPX90LookAndFeel customLookAndFeel;
 
-    // Potentiometres
-    juce::Slider inputGainKnob;
-    juce::Slider outputGainKnob;
-    juce::Slider param1Knob;
-    juce::Slider param2Knob;
-    juce::Slider balanceKnob;
+    SPX90LevelMeter inputMeter  { "INPUT LEVEL" };
+    SPX90LevelMeter outputMeter { "OUTPUT LEVEL" };
 
-    // Labels des potentiometres
-    juce::Label inputLabel;
-    juce::Label outputLabel;
-    juce::Label param1Label;
-    juce::Label param2Label;
-    juce::Label balanceLabel;
+    juce::Slider inputGainKnob, outputGainKnob;
+    juce::Slider param1Knob, param2Knob, balanceKnob;
 
-    // Selecteur de preset et boutons en facade
+    juce::Label inputLabel, outputLabel;
+    juce::Label param1Label, param2Label, balanceLabel;
+
     juce::ComboBox presetSelector;
+
     SPX90PushButton paramSelectButton { "PARAM",   juce::Colour(0xff2ecc71) };
     SPX90PushButton triggerButton     { "TRIGGER", juce::Colour(0xfff1c40f) };
     SPX90PushButton bypassButton      { "BYPASS",  juce::Colour(0xffe74c3c) };
     SPX90PushButton bit12Button       { "12-BIT",  juce::Colour(0xffe67e22) };
 
-    // Vumetres Input et Output
-    SPX90LedMeter inputMeter  { "INPUT LEVEL" };
-    SPX90LedMeter outputMeter { "OUTPUT LEVEL" };
-
-    // Etat de l'ecran LCD vert
-    juce::String lcdLine1 = "01 REV 1 HALL";
-    juce::String lcdLine2 = "REV TIME: 2.6 s";
-    int lcdTimeoutCounter = 0;
-    int selectedParamPage = 0; // 0 = PARAM 1, 1 = PARAM 2, 2 = BALANCE, 3 = 12-BIT
-    bool isAboutScrolling = false;
-    int aboutScrollTick = 0;
-
-    // Attachments APVTS
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputGainAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputGainAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> param1Attachment;
@@ -111,6 +83,13 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> presetAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bit12Attachment;
+
+    juce::String lcdLine1;
+    juce::String lcdLine2;
+    int lcdTimeoutCounter = 0;
+    int selectedParamPage = 0;
+    bool isAboutScrolling = false;
+    int aboutScrollTick = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SPX90_DSPAudioProcessorEditor)
 };
