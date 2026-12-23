@@ -168,6 +168,8 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
         presetSelector.addItem(presets[i].name, i + 1);
     addAndMakeVisible(presetSelector);
 
+
+
     bypassButton.setClickingTogglesState(true);
     addAndMakeVisible(bypassButton);
 
@@ -433,8 +435,7 @@ void SPX90_DSPAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
 
 void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    float uiScale = (float) getWidth() / 920.0f;
-    g.saveState();
+    float uiScale = (float)getWidth() / 920.0f;
     g.addTransform (juce::AffineTransform::scale (uiScale));
 
     g.fillAll (juce::Colour (0xff2c3038));
@@ -564,7 +565,6 @@ void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setFont (juce::Font (juce::Font::getDefaultMonospacedFontName(), 15.5f, juce::Font::bold));
     g.drawText (lcdLine2, lcdScreen.reduced (8.0f, 2.0f), juce::Justification::centredLeft);
-    g.restoreState();
 }
 
 void SPX90_DSPAudioProcessorEditor::resized()
