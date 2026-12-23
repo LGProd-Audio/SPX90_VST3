@@ -1,0 +1,7 @@
+build/
+build_win/
+pkg_staging/
+dist_win/
+*.pkg
+*.bak
+.DS_Store

@@ -1,0 +1,23 @@
+
+ajouter un controle de gain d'entrée et de sortie dans le projet de plugin SPX90_DSP
+
+
+
+
+également :
+• Afficher la valeur exacte en dB sur l'écran LCD vert lorsqu'on tourne les boutons INPUT ou OUTPUT ?
+• Ajouter un vumètre LED de sortie (OUTPUT) symétrique à droite de l'interface
+
+adapte également l'affichage LCD pour qu'il montre la valeur en dB ou en pourcentage des autres boutons (PARAM_1, PARAM_2, BALANCE) lorsqu'on les tourne
+
+également afficher les valeurs réelles en millisecondes (ms) ou en Hertz (Hz) pour les presets de Delay, Reverb et Modulation (au lieu d'un simple pourcentage) lorsque tu tournes PARAM_1 et PARAM_2
+
+ajouter un controle de gain d'entrée et de sortie dans le projet de plugin SPX90_DSP et également : • Afficher la valeur exacte en dB sur l'écran LCD vert lorsqu'on tourne les boutons INPUT ou OUTPUT ? • Ajouter un vumètre LED de sortie (OUTPUT) symétrique à droite de l'interface puis adapte également l'affichage LCD pour qu'il montre la valeur en dB ou en pourcentage des autres boutons (PARAM_1, PARAM_2, BALANCE) lorsqu'on les tourne et également afficher les valeurs réelles en millisecondes (ms) ou en Hertz (Hz) pour les presets de Delay, Reverb et Modulation (au lieu d'un simple pourcentage) lorsque tu tournes PARAM_1 et PARAM_2 puis prépare les fichiers pour téléchargement
+
+adapte également les **libellés d'affichage LCD** (`formatParameterForLCD` et `updateKnobLabelsForPreset`) pour les presets 25 à 30 (ex. `THRESH` / `RATIO` pour le compresseur, `FREQ` / `GAIN` pour l'EQ)
+
+
+
+dans les fichiers joints affiner l'algorithme dsp et adapte également les **libellés d'affichage LCD** (`formatParameterForLCD` et `updateKnobLabelsForPreset`) pour les presets 25 à 30 (ex. `THRESH` / `RATIO` pour le compresseur, `FREQ` / `GAIN` pour l'EQ) et creer les 4 fichiers directement à telecharger
+
+dans les fichiers joints du projet SPX90_DSP affiner l'algorithme dsp et adapte également les **libellés d'affichage LCD** (`formatParameterForLCD` et `updateKnobLabelsForPreset`) pour les presets 25 à 30 (ex. `THRESH` / `RATIO` pour le compresseur, `FREQ` / `GAIN` pour l'EQ) et génère directement les 4 fichiers individuels prêts à télécharger (PluginProcessor.h, PluginProcessor.cpp, PluginEditor.h, PluginEditor.cpp)
