@@ -148,13 +148,13 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     {
         slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-        addAndMakeVisible(slider);
+        mainContainer.addAndMakeVisible(slider);
 
         label.setText(text, juce::dontSendNotification);
         label.setJustificationType(juce::Justification::centred);
         label.setColour(juce::Label::textColourId, juce::Colours::white);
         label.setFont(juce::Font(10.5f, juce::Font::bold));
-        addAndMakeVisible(label);
+        mainContainer.addAndMakeVisible(label);
     };
 
     setupKnob(inputGainKnob,  inputLabel,  "INPUT");
@@ -166,13 +166,13 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     const auto& presets = SPX90_DSPAudioProcessor::getPresets();
     for (int i = 0; i < (int)presets.size(); ++i)
         presetSelector.addItem(presets[i].name, i + 1);
-    addAndMakeVisible(presetSelector);
+    mainContainer.addAndMakeVisible(presetSelector);
 
     bypassButton.setClickingTogglesState(true);
-    addAndMakeVisible(bypassButton);
+    mainContainer.addAndMakeVisible(bypassButton);
 
     bit12Button.setClickingTogglesState(true);
-    addAndMakeVisible(bit12Button);
+    mainContainer.addAndMakeVisible(bit12Button);
 
     paramSelectButton.setClickingTogglesState(false);
     paramSelectButton.onClick = [this]()
@@ -185,7 +185,7 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
         lcdTimeoutCounter = 90;
         repaint();
     };
-    addAndMakeVisible(paramSelectButton);
+    mainContainer.addAndMakeVisible(paramSelectButton);
 
     triggerButton.setClickingTogglesState(false);
     triggerButton.onClick = [this]()
@@ -208,10 +208,10 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
         lcdTimeoutCounter = 45;
         repaint();
     };
-    addAndMakeVisible(triggerButton);
+    mainContainer.addAndMakeVisible(triggerButton);
 
-    addAndMakeVisible(inputMeter);
-    addAndMakeVisible(outputMeter);
+    mainContainer.addAndMakeVisible(inputMeter);
+    mainContainer.addAndMakeVisible(outputMeter);
 
     inputGainAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "INPUT_GAIN", inputGainKnob);
     outputGainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "OUTPUT_GAIN", outputGainKnob);
@@ -234,6 +234,10 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     updateLCDDisplay();
 
     audioProcessor.apvts.addParameterListener("VINTAGE_12BIT", this);
+    mainContainer.setBounds (0, 0, 920, 220);
+    mainContainer.setInterceptsMouseClicks (false, true);
+    addAndMakeVisible (mainContainer);
+
     setResizable (true, true);
     setResizeLimits (920, 220, 1840, 440);
     getConstrainer()->setFixedAspectRatio (920.0 / 220.0);
@@ -241,6 +245,33 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     float savedScale = juce::jlimit(1.0f, 2.0f, audioProcessor.uiScaleFactor.load());
 
     setSize (juce::roundToInt(920.0f * savedScale), juce::roundToInt(220.0f * savedScale));
+
+    // Positionnement natif fixe 920x220 dans mainContainer (zéro recalcul au resize)
+    inputMeter.setBounds  (34, 18, 64, 184);
+    outputMeter.setBounds (822, 18, 64, 184);
+
+    inputGainKnob.setBounds (116, 120, 54, 54);
+    inputLabel.setBounds    (110, 176, 66, 18);
+
+    outputGainKnob.setBounds (750, 120, 54, 54);
+    outputLabel.setBounds    (744, 176, 66, 18);
+
+    presetSelector.setBounds (606, 18, 196, 26);
+
+    paramSelectButton.setBounds (606, 54, 62, 38);
+    triggerButton.setBounds     (673, 54, 62, 38);
+    bypassButton.setBounds      (740, 54, 62, 38);
+    bit12Button.setBounds       (606, 134, 62, 36);
+
+    param1Knob.setBounds (298, 120, 54, 54);
+    param1Label.setBounds (290, 176, 70, 18);
+
+    param2Knob.setBounds (396, 120, 54, 54);
+    param2Label.setBounds (388, 176, 70, 18);
+
+    balanceKnob.setBounds (494, 120, 54, 54);
+    balanceLabel.setBounds (486, 176, 70, 18);
+
     startTimerHz (30);
 }
 
@@ -571,56 +602,5 @@ void SPX90_DSPAudioProcessorEditor::resized()
 {
     const float uiScale = (float) getWidth() / 920.0f;
     audioProcessor.uiScaleFactor.store (uiScale);
-
-    auto sRect = [uiScale](float x, float y, float w, float h) -> juce::Rectangle<int>
-    {
-        return juce::Rectangle<float>(x * uiScale, y * uiScale, w * uiScale, h * uiScale).toNearestInt();
-    };
-
-    const float baseW = 920.0f;
-    const float baseH = 220.0f;
-    const float margin = 34.0f;
-    const float meterW = 64.0f;
-    const float meterH = 184.0f;
-    const float meterY = (baseH - meterH) * 0.5f;
-
-    inputMeter.setBounds  (sRect(margin, meterY, meterW, meterH));
-    outputMeter.setBounds (sRect(baseW - margin - meterW, meterY, meterW, meterH));
-
-    const float knobSize = 54.0f;
-    const float knobY = 120.0f;
-
-    inputGainKnob.setBounds (sRect(margin + meterW + 18.0f, knobY, knobSize, knobSize));
-    inputLabel.setBounds    (sRect(margin + meterW + 12.0f, knobY + knobSize + 2.0f, knobSize + 12.0f, 18.0f));
-
-    const float outKnobX = baseW - margin - meterW - 18.0f - knobSize;
-    outputGainKnob.setBounds (sRect(outKnobX, knobY, knobSize, knobSize));
-    outputLabel.setBounds    (sRect(outKnobX - 6.0f, knobY + knobSize + 2.0f, knobSize + 12.0f, 18.0f));
-
-    const float rightPanelX = 606.0f;
-    presetSelector.setBounds (sRect(rightPanelX, 18.0f, 196.0f, 26.0f));
-
-    const float btnW = 62.0f;
-    const float btnH = 38.0f;
-    const float btnY = 54.0f;
-    paramSelectButton.setBounds (sRect(rightPanelX, btnY, btnW, btnH));
-    triggerButton.setBounds     (sRect(rightPanelX + btnW + 5.0f, btnY, btnW, btnH));
-    bypassButton.setBounds      (sRect(rightPanelX + (btnW + 5.0f) * 2.0f, btnY, btnW, btnH));
-    bit12Button.setBounds       (sRect(rightPanelX, 134.0f, btnW, 36.0f));
-
-    const float centerStartX = 298.0f;
-    const float spacing = 98.0f;
-
-    param1Knob.setBounds (sRect(centerStartX, knobY, knobSize, knobSize));
-    param1Label.setBounds (sRect(centerStartX - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
-
-    param2Knob.setBounds (sRect(centerStartX + spacing, knobY, knobSize, knobSize));
-    param2Label.setBounds (sRect(centerStartX + spacing - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
-
-    balanceKnob.setBounds (sRect(centerStartX + spacing * 2.0f, knobY, knobSize, knobSize));
-    balanceLabel.setBounds (sRect(centerStartX + spacing * 2.0f - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
-
-    juce::Font labelFont (11.5f * uiScale, juce::Font::bold);
-    for (auto* lbl : { &inputLabel, &outputLabel, &param1Label, &param2Label, &balanceLabel })
-        lbl->setFont (labelFont);
+    mainContainer.setTransform (juce::AffineTransform::scale (uiScale));
 }

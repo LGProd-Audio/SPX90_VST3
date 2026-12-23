@@ -65,6 +65,7 @@ private:
     void updateKnobLabelsForPreset();
 
     SPX90_DSPAudioProcessor& audioProcessor;
+    juce::Component mainContainer;
     SPX90LookAndFeel spxLookAndFeel;
 
     // Potentiometres
