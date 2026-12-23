@@ -1,0 +1,11 @@
+build/
+build_win/
+pkg_staging/
+dist_win/
+*.pkg
+*.bak
+.DS_Store
+juce.zip
+SPX90_DSP_v2.1.0_Windows_x64/
+release_win/
+*.zip
