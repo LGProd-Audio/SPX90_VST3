@@ -238,9 +238,11 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     mainContainer.setInterceptsMouseClicks (false, true);
     addAndMakeVisible (mainContainer);
 
-    setResizable (true, true);
-    setResizeLimits (920, 220, 1840, 440);
-    getConstrainer()->setFixedAspectRatio (920.0 / 220.0);
+    resizeConstrainer.setSizeLimits (920, 220, 1840, 440);
+    resizeConstrainer.setFixedAspectRatio (920.0 / 220.0);
+    setResizable (true, false);
+    resizerCorner = std::make_unique<juce::ResizableCornerComponent> (this, &resizeConstrainer);
+    addAndMakeVisible (*resizerCorner);
 
     float savedScale = juce::jlimit(1.0f, 2.0f, audioProcessor.uiScaleFactor.load());
 
@@ -524,9 +526,9 @@ void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawHorizontalLine ((int)logoAreaY + 72, logoAreaX, 278.0f);
 
     // Graduations autour des 5 potentiometres
-    auto drawKnobScale = [&g, uiScale](const juce::Slider& knob, int styleType)
+    auto drawKnobScale = [&g](const juce::Slider& knob, int styleType)
     {
-        auto b = knob.getBounds().toFloat() / uiScale;
+        auto b = knob.getBounds().toFloat();
         if (b.isEmpty()) return;
 
         float cx = b.getCentreX();
@@ -603,4 +605,7 @@ void SPX90_DSPAudioProcessorEditor::resized()
     const float uiScale = (float) getWidth() / 920.0f;
     audioProcessor.uiScaleFactor.store (uiScale);
     mainContainer.setTransform (juce::AffineTransform::scale (uiScale));
+
+    if (resizerCorner != nullptr)
+        resizerCorner->setBounds (getWidth() - 18, getHeight() - 18, 18, 18);
 }
