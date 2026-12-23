@@ -350,6 +350,7 @@ void SPX90_DSPAudioProcessorEditor::updateKnobLabelsForPreset()
 
 void SPX90_DSPAudioProcessorEditor::parameterChanged (const juce::String& parameterID, float newValue)
 {
+    isAboutScrolling = false;
     int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
     const auto& presets = SPX90_DSPAudioProcessor::getPresets();
     const auto& currentPreset = presets[juce::jlimit(0, (int)presets.size() - 1, presetIdx)];
@@ -400,7 +401,27 @@ void SPX90_DSPAudioProcessorEditor::timerCallback()
     inputMeter.setLevels(audioProcessor.inputLevelL.load(), audioProcessor.inputLevelR.load());
     outputMeter.setLevels(audioProcessor.outputLevelL.load(), audioProcessor.outputLevelR.load());
 
-    if (lcdTimeoutCounter > 0)
+    if (isAboutScrolling)
+    {
+        const juce::String fullBanner = "                    *** SPX90_DSP v2.1.0 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
+        const int windowWidth = 22;
+        int charOffset = aboutScrollTick / 3; // Vitesse fluide (~10 caracteres/sec a 30 Hz)
+
+        if (charOffset + windowWidth <= fullBanner.length())
+        {
+            lcdLine2 = fullBanner.substring(charOffset, charOffset + windowWidth);
+            aboutScrollTick++;
+            repaint();
+        }
+        else
+        {
+            isAboutScrolling = false;
+            aboutScrollTick = 0;
+            updateLCDDisplay();
+            repaint();
+        }
+    }
+    else if (lcdTimeoutCounter > 0)
     {
         lcdTimeoutCounter--;
         if (lcdTimeoutCounter == 0)
@@ -408,6 +429,21 @@ void SPX90_DSPAudioProcessorEditor::timerCallback()
             updateLCDDisplay();
             repaint();
         }
+    }
+}
+
+void SPX90_DSPAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
+{
+    float uiScale = (float)getWidth() / 920.0f;
+    auto pos = event.position / uiScale;
+
+    juce::Rectangle<float> logoZone (112.0f, 12.0f, 176.0f, 100.0f);
+    if (logoZone.contains (pos))
+    {
+        isAboutScrolling = true;
+        aboutScrollTick = 0;
+        lcdTimeoutCounter = 0;
+        repaint();
     }
 }
 

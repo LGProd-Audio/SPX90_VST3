@@ -56,6 +56,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent& event) override;
 
 private:
     void timerCallback() override;
@@ -96,7 +97,9 @@ private:
     juce::String lcdLine1 = "01 REV 1 HALL";
     juce::String lcdLine2 = "REV TIME: 2.6 s";
     int lcdTimeoutCounter = 0;
-    int selectedParamPage = 0; // 0 = PARAM 1, 1 = PARAM 2, 2 = BALANCE
+    int selectedParamPage = 0; // 0 = PARAM 1, 1 = PARAM 2, 2 = BALANCE, 3 = 12-BIT
+    bool isAboutScrolling = false;
+    int aboutScrollTick = 0;
 
     // Attachments APVTS
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputGainAttachment;
