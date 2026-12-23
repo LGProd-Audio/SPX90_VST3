@@ -12,7 +12,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure CMake (Visual Studio 2022 x64)
+      - name: Fetch official JUCE framework
+        shell: pwsh
+        run: |
+          if (Test-Path JUCE) { Remove-Item -Recurse -Force JUCE }
+          git clone --depth 1 --branch 8.0.4 https://github.com JUCE
+
+      - name: Configure CMake (Visual Studio x64)
         run: cmake -B build_win -A x64
 
       - name: Build Release (VST3 + Standalone)
