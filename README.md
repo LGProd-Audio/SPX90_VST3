@@ -1,4 +1,4 @@
-# SPX90_DSP (v2.1.0) — Émulation VST3 / AU / Standalone du Yamaha SPX90
+# SPX90_DSP (v2.1.1) — Émulation VST3 / AU / Standalone du Yamaha SPX90
 
 Plugin audio multi-effets développé en C++ avec le framework **JUCE**, reproduisant fidèlement l'architecture DSP, les 30 programmes d'usine et l'ergonomie rack 19" du **Yamaha SPX90 Digital Sound Processor (1985)**.
 
@@ -7,16 +7,16 @@ Plugin audio multi-effets développé en C++ avec le framework **JUCE**, reprodu
 ## Téléchargement (macOS & Windows)
 
 Téléchargez directement les installateurs prêts à l'emploi (VST3, Audio Unit et Standalone) depuis la page officielle des versions :
-* **[Télécharger SPX90_DSP v2.1.0 (macOS .pkg & Windows .zip)](https://github.com/LGProd-Audio/SPX90_VST3/releases/latest)**
+* **[Télécharger SPX90_DSP v2.1.1 (macOS .pkg & Windows .zip)](https://github.com/LGProd-Audio/SPX90_VST3/releases/latest)**
 
 ---
 
-## Nouveautés de la version 2.1.0
+## Nouveautés de la version 2.1.1
 
 * **Moteur de réverbération FDN haute densité (Presets 01 à 04)** : Réseau à rétroaction (*Feedback Delay Network*) stéréo à **8 lignes à retard** et **matrice orthogonale de Hadamard**, précédé de **4 étages de diffusion All-Pass en série** et doté d'une **modulation lente interne** (`±4,5` échantillons à `0,55 Hz`) éliminant toute résonance métallique sur les queues longues (`0,3 s` à `99,0 s`).
 * **Étage matériel 1985 haute précision (`12-BIT` ON / OFF)** : Bouton poussoir dédié sous `PARAM` (LED ambre) activant la saturation douce des étages d'entrée analogiques, l'**échantillonneur-bloqueur à 31,25 kHz**, le filtre passe-bas à **12 kHz** et la quantification **12 bits** (`4096` pas), ou basculant en mode **Modern Hi-Fi 24-bit** pleine bande.
 * **Stabilité Temps Réel 10/10** : Architecture strictement *zero-allocation* dans `processBlock()` (`dryBuffer` pré-alloué), lissage des gains et du mix (`juce::SmoothedValue` 15 ms), micro-fondu anti-clic de 5 ms lors des changements de preset et protection anti-`NaN`/`Inf` en sortie.
-* **Interface redimensionnable avec zoom persistant (`100 %`, `125 %`, `150 %`)** : Sélecteur d'échelle en façade et poignée libre à ratio verrouillé (`920 × 220`), automatiquement mémorisés dans l'état du plugin (`UI_SCALE`).
+* **Interface redimensionnable avec redimensionnement libre persistant** : Poignée de redimensionnement libre dans le coin inférieur droit à ratio verrouillé (`920 × 220`), automatiquement mémorisés dans l'état du plugin (`UI_SCALE`).
 
 ---
 
@@ -24,13 +24,13 @@ Téléchargez directement les installateurs prêts à l'emploi (VST3, Audio Unit
 
 ```text
 SPX90_VST3/
-├── CMakeLists.txt           # Configuration CMake (VST3, AU, Standalone, MIDI Input, v2.1.0)
+├── CMakeLists.txt           # Configuration CMake (VST3, AU, Standalone, MIDI Input, v2.1.1)
 ├── Assets/
 │   └── SPX90_Icon_1024.png  # Icône haute résolution de l'application Standalone
 ├── JUCE/                    # Framework JUCE
 ├── build.sh                 # Script de compilation rapide macOS
 ├── build_pkg.sh             # Script de génération d'installateur universel macOS (.pkg)
-├── README.md                # Documentation technique complète (v2.1.0)
+├── README.md                # Documentation technique complète (v2.1.1)
 └── Source/
     ├── PluginProcessor.h    # Processeur audio, APVTS, FDN 8 lignes + All-Pass, Horloge 31.25 kHz & Sampler
     ├── PluginProcessor.cpp  # Moteurs DSP des 30 presets, MIDI, lissage temps réel et sérialisation XML
@@ -54,7 +54,7 @@ SPX90_VST3/
 | `BYPASS` | Touche `BYPASS` (LED Rouge) | `OFF` / `ON` | Court-circuite le traitement DSP |
 | *(Action UI)* | Touche `PARAM` (LED Verte) | Pages `0` à `3` | Fait défiler l'affichage LCD entre `PARAM 1`, `PARAM 2`, `BALANCE` et `12-BIT` |
 | *(Action UI)* | Touche `TRIGGER` (LED Jaune) | Impulsion | Déclenche manuellement les Gates, Triggered Pan et le Sampler Freeze |
-| *(Action UI)* | Sélecteur Zoom | `100%`, `125%`, `150%` | Redimensionne l'interface graphique (mémorisé automatiquement dans la session DAW) |
+| *(Action UI)* | Coin inférieur droit | Libre (`920×220` à `1840×440`) | Redimensionne l'interface graphique (mémorisé automatiquement dans la session DAW) |
 
 ---
 
@@ -108,14 +108,14 @@ cd ~/SPX90_VST3
 cd ~/SPX90_VST3
 ./build_pkg.sh
 ```
-* Artefact produit : `SPX90_DSP_v2.1.0_macOS.pkg`
+* Artefact produit : `SPX90_DSP_v2.1.1_macOS.pkg`
 * Destinations d'installation (sélectionnables via le bouton *Personnaliser* de l'installateur) :
   * `/Library/Audio/Plug-Ins/VST3/SPX90_DSP.vst3`
   * `/Library/Audio/Plug-Ins/Components/SPX90_DSP.component`
   * `/Applications/SPX90_DSP.app` (Application autonome avec icône personnalisée)
 * **Contournement Gatekeeper (si non signé)** :
   ```bash
-  xattr -cr SPX90_DSP_v2.1.0_macOS.pkg
+  xattr -cr SPX90_DSP_v2.1.1_macOS.pkg
   ```
 
 ### Compilation Windows (x64)

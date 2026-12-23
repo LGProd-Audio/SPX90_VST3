@@ -168,19 +168,6 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
         presetSelector.addItem(presets[i].name, i + 1);
     addAndMakeVisible(presetSelector);
 
-    scaleSelector.addItem("100%", 1);
-    scaleSelector.addItem("125%", 2);
-    scaleSelector.addItem("150%", 3);
-    scaleSelector.onChange = [this]()
-    {
-        float factor = 1.0f;
-        if (scaleSelector.getSelectedId() == 2) factor = 1.25f;
-        else if (scaleSelector.getSelectedId() == 3) factor = 1.50f;
-        audioProcessor.uiScaleFactor.store(factor);
-        setSize(juce::roundToInt(920.0f * factor), juce::roundToInt(220.0f * factor));
-    };
-    addAndMakeVisible(scaleSelector);
-
     bypassButton.setClickingTogglesState(true);
     addAndMakeVisible(bypassButton);
 
@@ -252,9 +239,6 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     getConstrainer()->setFixedAspectRatio (920.0 / 220.0);
 
     float savedScale = juce::jlimit(1.0f, 2.0f, audioProcessor.uiScaleFactor.load());
-    if (std::abs(savedScale - 1.25f) < 0.02f) scaleSelector.setSelectedId(2, juce::dontSendNotification);
-    else if (std::abs(savedScale - 1.50f) < 0.02f) scaleSelector.setSelectedId(3, juce::dontSendNotification);
-    else scaleSelector.setSelectedId(1, juce::dontSendNotification);
 
     setSize (juce::roundToInt(920.0f * savedScale), juce::roundToInt(220.0f * savedScale));
     startTimerHz (30);
@@ -403,7 +387,7 @@ void SPX90_DSPAudioProcessorEditor::timerCallback()
 
     if (isAboutScrolling)
     {
-        const juce::String fullBanner = "                    *** SPX90_DSP v2.1.0 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
+        const juce::String fullBanner = "                    *** SPX90_DSP v2.1.1 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
         const int windowWidth = 22;
         int charOffset = aboutScrollTick / 3; // Vitesse fluide (~10 caracteres/sec a 30 Hz)
 
@@ -616,8 +600,7 @@ void SPX90_DSPAudioProcessorEditor::resized()
     outputLabel.setBounds (scaleRect(outKnobX - 6, knobY + knobSize + 2, knobSize + 12, 18));
 
     int rightPanelX = 606;
-    presetSelector.setBounds (scaleRect(rightPanelX, 18, 134, 26));
-    scaleSelector.setBounds  (scaleRect(rightPanelX + 138, 18, 58, 26));
+    presetSelector.setBounds (scaleRect(rightPanelX, 18, 196, 26));
 
     int btnW = 62;
     int btnH = 38;

@@ -83,7 +83,6 @@ private:
 
     // Selecteur de preset et boutons en facade
     juce::ComboBox presetSelector;
-    juce::ComboBox scaleSelector;
     SPX90PushButton paramSelectButton { "PARAM",   juce::Colour(0xff2ecc71) };
     SPX90PushButton triggerButton     { "TRIGGER", juce::Colour(0xfff1c40f) };
     SPX90PushButton bypassButton      { "BYPASS",  juce::Colour(0xffe74c3c) };
