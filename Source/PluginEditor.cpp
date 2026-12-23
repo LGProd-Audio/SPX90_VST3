@@ -2,146 +2,138 @@
 #include "PluginEditor.h"
 
 // ==============================================================================
-// SPX90LookAndFeel
+// SPX90LedMeter : 10 LEDs par canal (Vertes, Jaunes, Rouges)
 // ==============================================================================
-SPX90LookAndFeel::SPX90LookAndFeel()
+SPX90LedMeter::SPX90LedMeter(const juce::String& labelText) : title(labelText)
 {
-    setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff1a1d24));
-    setColour (juce::ComboBox::textColourId,       juce::Colours::white);
-    setColour (juce::ComboBox::outlineColourId,    juce::Colour (0xff4a5160));
-    setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff1e222b));
-    setColour (juce::PopupMenu::textColourId,       juce::Colours::white);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff5c8a2f));
 }
 
-void SPX90LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
-                                         float sliderPos, const float rotaryStartAngle,
-                                         const float rotaryEndAngle, juce::Slider&)
+void SPX90LedMeter::setLevels(float leftLinear, float rightLinear)
 {
-    auto bounds = juce::Rectangle<float> ((float) x, (float) y, (float) width, (float) height).reduced (3.0f);
-    float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
-    float cx = bounds.getCentreX();
-    float cy = bounds.getCentreY();
-    float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
+    float targetDbL = juce::Decibels::gainToDecibels(leftLinear, -60.0f);
+    float targetDbR = juce::Decibels::gainToDecibels(rightLinear, -60.0f);
 
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.fillEllipse (cx - radius + 1.5f, cy - radius + 2.5f, radius * 2.0f, radius * 2.0f);
-
-    g.setColour (juce::Colour (0xff232730));
-    g.fillEllipse (cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
-    g.setColour (juce::Colour (0xff5c6475));
-    g.drawEllipse (cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, 1.4f);
-
-    float innerR = radius * 0.74f;
-    g.setColour (juce::Colour (0xff16191f));
-    g.fillEllipse (cx - innerR, cy - innerR, innerR * 2.0f, innerR * 2.0f);
-
-    juce::Path pointer;
-    float pLen = innerR * 0.85f;
-    float pThick = juce::jmax (2.0f, radius * 0.11f);
-    pointer.addRoundedRectangle (-pThick * 0.5f, -pLen, pThick, pLen * 0.75f, 1.0f);
-    g.setColour (juce::Colours::white);
-    g.fillPath (pointer, juce::AffineTransform::rotation (angle).translated (cx, cy));
+    levelDbL = (targetDbL > levelDbL) ? targetDbL : (levelDbL * 0.85f + targetDbL * 0.15f);
+    levelDbR = (targetDbR > levelDbR) ? targetDbR : (levelDbR * 0.85f + targetDbR * 0.15f);
+    repaint();
 }
 
-void SPX90LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
-                                             const juce::Colour& backgroundColour,
-                                             bool shouldDrawButtonAsHighlighted,
-                                             bool shouldDrawButtonAsDown)
+void SPX90LedMeter::paint(juce::Graphics& g)
 {
-    auto b = button.getLocalBounds().toFloat().reduced (1.0f);
-    auto col = backgroundColour;
-    if (shouldDrawButtonAsDown) col = col.darker (0.25f);
-    else if (shouldDrawButtonAsHighlighted) col = col.brighter (0.12f);
+    auto bounds = getLocalBounds().toFloat();
 
-    g.setColour (col);
-    g.fillRoundedRectangle (b, 4.0f);
-    g.setColour (juce::Colour (0xff121418));
-    g.drawRoundedRectangle (b, 4.0f, 1.5f);
-}
+    g.setColour(juce::Colour(0xff111317));
+    g.fillRoundedRectangle(bounds, 4.0f);
+    g.setColour(juce::Colour(0xff3a3f4b));
+    g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
 
-// ==============================================================================
-// SPX90LevelMeter
-// ==============================================================================
-SPX90LevelMeter::SPX90LevelMeter (const juce::String& titleText) : title (titleText) {}
+    g.setColour(juce::Colours::lightgrey);
+    g.setFont(juce::Font(9.5f, juce::Font::bold));
+    g.drawText(title, bounds.removeFromTop(18.0f), juce::Justification::centred);
 
-void SPX90LevelMeter::setLevels (float newLevelL, float newLevelR)
-{
-    if (std::abs (levelL - newLevelL) > 0.002f || std::abs (levelR - newLevelR) > 0.002f)
+    const float thresholds[10] = { -36.0f, -24.0f, -18.0f, -12.0f, -9.0f, -6.0f, -3.0f, 0.0f, 3.0f, 6.0f };
+
+    auto meterArea = bounds.reduced(8.0f, 4.0f);
+    float colWidth = (meterArea.getWidth() - 6.0f) * 0.5f;
+    float ledHeight = (meterArea.getHeight() - 9.0f * 3.0f) / 10.0f;
+
+    for (int ch = 0; ch < 2; ++ch)
     {
-        levelL = newLevelL;
-        levelR = newLevelR;
-        repaint();
-    }
-}
+        float currentDb = (ch == 0) ? levelDbL : levelDbR;
+        float xPos = meterArea.getX() + ch * (colWidth + 6.0f);
 
-void SPX90LevelMeter::paint (juce::Graphics& g)
-{
-    auto b = getLocalBounds().toFloat();
-    g.setColour (juce::Colour (0xff12151a));
-    g.fillRoundedRectangle (b, 5.0f);
-    g.setColour (juce::Colour (0xff3f4654));
-    g.drawRoundedRectangle (b, 5.0f, 1.2f);
+        for (int i = 0; i < 10; ++i)
+        {
+            int drawIdx = 9 - i;
+            float yPos = meterArea.getY() + drawIdx * (ledHeight + 3.0f);
+            juce::Rectangle<float> ledRect(xPos, yPos, colWidth, ledHeight);
 
-    float scale = b.getHeight() / 184.0f;
-    g.setColour (juce::Colour (0xffb0b8c8));
-    g.setFont (juce::Font (8.5f * scale, juce::Font::bold));
-    g.drawText (title, b.removeFromTop (18.0f * scale), juce::Justification::centred);
+            bool isLit = (currentDb >= thresholds[i]);
 
-    auto area = b.reduced (8.0f * scale, 4.0f * scale);
-    int numSegs = 10;
-    float gap = 2.5f * scale;
-    float segH = (area.getHeight() - gap * (numSegs - 1)) / numSegs;
-    float colW = (area.getWidth() - 6.0f * scale) * 0.5f;
+            juce::Colour ledColor;
+            if (i < 6)
+                ledColor = isLit ? juce::Colour(0xff2ecc71) : juce::Colour(0xff133822);
+            else if (i < 8)
+                ledColor = isLit ? juce::Colour(0xfff1c40f) : juce::Colour(0xff3d3208);
+            else
+                ledColor = isLit ? juce::Colour(0xffe74c3c) : juce::Colour(0xff3b1410);
 
-    float dbL = juce::Decibels::gainToDecibels (levelL, -48.0f);
-    float dbR = juce::Decibels::gainToDecibels (levelR, -48.0f);
-    const float thresholds[10] = { 0.0f, -3.0f, -6.0f, -9.0f, -12.0f, -16.0f, -20.0f, -26.0f, -32.0f, -40.0f };
-
-    for (int i = 0; i < numSegs; ++i)
-    {
-        float y = area.getY() + i * (segH + gap);
-        juce::Colour onCol  = (i == 0) ? juce::Colour (0xffe74c3c) : (i <= 2 ? juce::Colour (0xfff1c40f) : juce::Colour (0xff2ecc71));
-        juce::Colour offCol = onCol.withMultipliedBrightness (0.20f);
-
-        g.setColour (dbL >= thresholds[i] ? onCol : offCol);
-        g.fillRoundedRectangle (area.getX(), y, colW, segH, 1.5f);
-
-        g.setColour (dbR >= thresholds[i] ? onCol : offCol);
-        g.fillRoundedRectangle (area.getRight() - colW, y, colW, segH, 1.5f);
+            g.setColour(ledColor);
+            g.fillRoundedRectangle(ledRect, 1.5f);
+        }
     }
 }
 
 // ==============================================================================
-// SPX90PushButton
+// SPX90PushButton : Touche rectangulaire avec LED rectangulaire integree
 // ==============================================================================
-SPX90PushButton::SPX90PushButton (const juce::String& name, juce::Colour ledCol)
-    : juce::TextButton (name), ledColor (ledCol) {}
-
-void SPX90PushButton::paintButton (juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
+SPX90PushButton::SPX90PushButton(const juce::String& text, juce::Colour activeLedColor)
+    : juce::TextButton(text), ledColour(activeLedColor)
 {
-    auto b = getLocalBounds().toFloat().reduced (1.0f);
-    float scale = b.getHeight() / 38.0f;
+}
 
-    juce::Colour bodyCol = juce::Colour (0xff464f5e);
-    if (shouldDrawButtonAsDown) bodyCol = bodyCol.darker (0.25f);
-    else if (shouldDrawButtonAsHighlighted) bodyCol = bodyCol.brighter (0.12f);
+void SPX90PushButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
+{
+    auto bounds = getLocalBounds().toFloat();
+    bool isActive = getToggleState() || shouldDrawButtonAsDown;
 
-    g.setColour (bodyCol);
-    g.fillRoundedRectangle (b, 4.0f * scale);
-    g.setColour (juce::Colour (0xff121418));
-    g.drawRoundedRectangle (b, 4.0f * scale, 1.4f);
+    juce::Colour baseCol = isActive ? juce::Colour(0xff3a4250) : juce::Colour(0xff464f5e);
+    if (shouldDrawButtonAsHighlighted && !isActive)
+        baseCol = baseCol.brighter(0.08f);
 
-    bool isOn = getToggleState() || shouldDrawButtonAsDown;
-    float ledW = 20.0f * scale;
-    float ledH = 4.5f * scale;
-    juce::Rectangle<float> ledRect (b.getCentreX() - ledW * 0.5f, b.getY() + 5.0f * scale, ledW, ledH);
-    g.setColour (isOn ? ledColor : ledColor.withMultipliedBrightness (0.22f));
-    g.fillRoundedRectangle (ledRect, 1.5f);
+    g.setColour(baseCol);
+    g.fillRoundedRectangle(bounds, 3.0f);
 
-    g.setColour (juce::Colours::white);
-    g.setFont (juce::Font (10.5f * scale, juce::Font::bold));
-    g.drawText (getButtonText(), b.withTrimmedTop (11.0f * scale), juce::Justification::centred);
+    g.setColour(juce::Colour(0xff181b20));
+    g.drawRoundedRectangle(bounds, 3.0f, 1.5f);
+
+    if (!shouldDrawButtonAsDown)
+    {
+        g.setColour(juce::Colours::white.withAlpha(0.15f));
+        g.drawHorizontalLine(1, 2.0f, bounds.getWidth() - 2.0f);
+    }
+
+    juce::Rectangle<float> ledRect(bounds.getCentreX() - 9.0f, 4.0f, 18.0f, 4.0f);
+    g.setColour(isActive ? ledColour : ledColour.darker(2.4f));
+    g.fillRoundedRectangle(ledRect, 1.0f);
+
+    g.setColour(juce::Colours::white);
+    g.setFont(juce::Font(9.5f, juce::Font::bold));
+    g.drawText(getButtonText(), bounds.withTrimmedTop(8.0f), juce::Justification::centred);
+}
+
+// ==============================================================================
+// SPX90LookAndFeel : Potentiometres vintage
+// ==============================================================================
+void SPX90LookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                                        float sliderPos, const float rotaryStartAngle,
+                                        const float rotaryEndAngle, juce::Slider&)
+{
+    auto radius = (float)juce::jmin(width / 2, height / 2) - 4.0f;
+    auto centreX = (float)x + (float)width * 0.5f;
+    auto centreY = (float)y + (float)height * 0.5f;
+    auto rx = centreX - radius;
+    auto ry = centreY - radius;
+    auto rw = radius * 2.0f;
+    auto angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
+
+    g.setColour(juce::Colour(0xff232730));
+    g.fillEllipse(rx, ry, rw, rw);
+
+    g.setColour(juce::Colour(0xff5a6270));
+    g.drawEllipse(rx, ry, rw, rw, 1.5f);
+
+    g.setColour(juce::Colour(0xff181b20));
+    g.fillEllipse(rx + 4.0f, ry + 4.0f, rw - 8.0f, rw - 8.0f);
+
+    juce::Path p;
+    auto pointerLength = radius * 0.72f;
+    auto pointerThickness = 2.6f;
+    p.addRectangle(-pointerThickness * 0.5f, -radius + 3.0f, pointerThickness, pointerLength);
+    p.applyTransform(juce::AffineTransform::rotation(angle).translated(centreX, centreY));
+
+    g.setColour(juce::Colours::white);
+    g.fillPath(p);
 }
 
 // ==============================================================================
@@ -150,153 +142,258 @@ void SPX90PushButton::paintButton (juce::Graphics& g, bool shouldDrawButtonAsHig
 SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    setLookAndFeel (&customLookAndFeel);
+    setLookAndFeel(&spxLookAndFeel);
 
-    addAndMakeVisible (inputMeter);
-    addAndMakeVisible (outputMeter);
-
-    auto setupKnob = [this](juce::Slider& knob, juce::Label& label, const juce::String& text)
+    auto setupKnob = [this](juce::Slider& slider, juce::Label& label, const juce::String& text)
     {
-        knob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        knob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-        addAndMakeVisible (knob);
+        slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+        slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        addAndMakeVisible(slider);
 
-        label.setText (text, juce::dontSendNotification);
-        label.setJustificationType (juce::Justification::centred);
-        label.setColour (juce::Label::textColourId, juce::Colour (0xffd0d7e5));
-        label.setFont (juce::Font (11.5f, juce::Font::bold));
-        addAndMakeVisible (label);
+        label.setText(text, juce::dontSendNotification);
+        label.setJustificationType(juce::Justification::centred);
+        label.setColour(juce::Label::textColourId, juce::Colours::white);
+        label.setFont(juce::Font(10.5f, juce::Font::bold));
+        addAndMakeVisible(label);
     };
 
-    setupKnob (inputGainKnob,  inputLabel,  "INPUT");
-    setupKnob (outputGainKnob, outputLabel, "OUTPUT");
-    setupKnob (param1Knob,     param1Label, "PARAM 1");
-    setupKnob (param2Knob,     param2Label, "PARAM 2");
-    setupKnob (balanceKnob,    balanceLabel,"BALANCE");
+    setupKnob(inputGainKnob,  inputLabel,  "INPUT");
+    setupKnob(outputGainKnob, outputLabel, "OUTPUT");
+    setupKnob(param1Knob,     param1Label, "PARAM 1");
+    setupKnob(param2Knob,     param2Label, "PARAM 2");
+    setupKnob(balanceKnob,    balanceLabel,"BALANCE");
 
     const auto& presets = SPX90_DSPAudioProcessor::getPresets();
-    for (int i = 0; i < (int) presets.size(); ++i)
-        presetSelector.addItem (presets[(size_t) i].name, i + 1);
-    addAndMakeVisible (presetSelector);
+    for (int i = 0; i < (int)presets.size(); ++i)
+        presetSelector.addItem(presets[i].name, i + 1);
+    addAndMakeVisible(presetSelector);
 
+    bypassButton.setClickingTogglesState(true);
+    addAndMakeVisible(bypassButton);
+
+    bit12Button.setClickingTogglesState(true);
+    addAndMakeVisible(bit12Button);
+
+    paramSelectButton.setClickingTogglesState(false);
     paramSelectButton.onClick = [this]()
     {
-        isAboutScrolling = false;
         selectedParamPage = (selectedParamPage + 1) % 4;
-        lcdLine2 = audioProcessor.getActiveParamPageSummary (selectedParamPage);
-        lcdTimeoutCounter = 75;
+        int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
+        const auto& presetList = SPX90_DSPAudioProcessor::getPresets();
+        lcdLine1 = presetList[juce::jlimit(0, (int)presetList.size() - 1, presetIdx)].name;
+        lcdLine2 = audioProcessor.getActiveParamPageSummary(selectedParamPage);
+        lcdTimeoutCounter = 90;
         repaint();
     };
-    addAndMakeVisible (paramSelectButton);
+    addAndMakeVisible(paramSelectButton);
 
+    triggerButton.setClickingTogglesState(false);
     triggerButton.onClick = [this]()
     {
-        isAboutScrolling = false;
+        if (selectedParamPage == 3 && lcdTimeoutCounter > 0)
+        {
+            if (auto* hifiParam = audioProcessor.apvts.getParameter("VINTAGE_12BIT"))
+            {
+                bool nextState = (*audioProcessor.apvts.getRawParameterValue("VINTAGE_12BIT") < 0.5f);
+                hifiParam->setValueNotifyingHost(nextState ? 1.0f : 0.0f);
+                lcdLine2 = nextState ? "MODE: MODERN HI-FI" : "MODE: VINTAGE 12-BIT";
+                lcdTimeoutCounter = 90;
+                repaint();
+                return;
+            }
+        }
         audioProcessor.triggerManualEnvelope();
-        int presetIdx = static_cast<int> (*audioProcessor.apvts.getRawParameterValue ("PRESET"));
+        int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
         lcdLine2 = (presetIdx == 20 || presetIdx == 21) ? "FREEZE TRIGGERED!" : "GATE TRIGGERED!";
         lcdTimeoutCounter = 45;
         repaint();
     };
-    addAndMakeVisible (triggerButton);
+    addAndMakeVisible(triggerButton);
 
-    bypassButton.setClickingTogglesState (true);
-    addAndMakeVisible (bypassButton);
+    addAndMakeVisible(inputMeter);
+    addAndMakeVisible(outputMeter);
 
-    bit12Button.setClickingTogglesState (true);
-    addAndMakeVisible (bit12Button);
+    inputGainAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "INPUT_GAIN", inputGainKnob);
+    outputGainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "OUTPUT_GAIN", outputGainKnob);
+    param1Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "PARAM_1", param1Knob);
+    param2Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "PARAM_2", param2Knob);
+    balanceAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "BALANCE", balanceKnob);
+    presetAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, "PRESET", presetSelector);
+    bypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, "BYPASS", bypassButton);
+    bit12Attachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, "VINTAGE_12BIT", bit12Button);
 
-    inputGainAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>   (audioProcessor.apvts, "INPUT_GAIN",    inputGainKnob);
-    outputGainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>   (audioProcessor.apvts, "OUTPUT_GAIN",   outputGainKnob);
-    param1Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>   (audioProcessor.apvts, "PARAM_1",       param1Knob);
-    param2Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>   (audioProcessor.apvts, "PARAM_2",       param2Knob);
-    balanceAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>   (audioProcessor.apvts, "BALANCE",       balanceKnob);
-    presetAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (audioProcessor.apvts, "PRESET",        presetSelector);
-    bypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>   (audioProcessor.apvts, "BYPASS",        bypassButton);
-    bit12Attachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>   (audioProcessor.apvts, "VINTAGE_12BIT", bit12Button);
+    audioProcessor.apvts.addParameterListener("INPUT_GAIN", this);
+    audioProcessor.apvts.addParameterListener("OUTPUT_GAIN", this);
+    audioProcessor.apvts.addParameterListener("PARAM_1", this);
+    audioProcessor.apvts.addParameterListener("PARAM_2", this);
+    audioProcessor.apvts.addParameterListener("BALANCE", this);
+    audioProcessor.apvts.addParameterListener("BYPASS", this);
+    audioProcessor.apvts.addParameterListener("PRESET", this);
 
-    audioProcessor.apvts.addParameterListener ("INPUT_GAIN",    this);
-    audioProcessor.apvts.addParameterListener ("OUTPUT_GAIN",   this);
-    audioProcessor.apvts.addParameterListener ("PARAM_1",       this);
-    audioProcessor.apvts.addParameterListener ("PARAM_2",       this);
-    audioProcessor.apvts.addParameterListener ("BALANCE",       this);
-    audioProcessor.apvts.addParameterListener ("PRESET",        this);
-    audioProcessor.apvts.addParameterListener ("BYPASS",        this);
-    audioProcessor.apvts.addParameterListener ("VINTAGE_12BIT", this);
-
+    updateKnobLabelsForPreset();
     updateLCDDisplay();
 
+    audioProcessor.apvts.addParameterListener("VINTAGE_12BIT", this);
     setResizable (true, true);
     setResizeLimits (920, 220, 1840, 440);
-    if (auto* constrainer = getConstrainer())
-        constrainer->setFixedAspectRatio (920.0 / 220.0);
+    getConstrainer()->setFixedAspectRatio (920.0 / 220.0);
 
-    float savedScale = juce::jlimit (1.0f, 2.0f, audioProcessor.uiScaleFactor.load());
-    setSize (juce::roundToInt (920.0f * savedScale), juce::roundToInt (220.0f * savedScale));
+    float savedScale = juce::jlimit(1.0f, 2.0f, audioProcessor.uiScaleFactor.load());
 
+    setSize (juce::roundToInt(920.0f * savedScale), juce::roundToInt(220.0f * savedScale));
     startTimerHz (30);
 }
 
 SPX90_DSPAudioProcessorEditor::~SPX90_DSPAudioProcessorEditor()
 {
     stopTimer();
-    audioProcessor.apvts.removeParameterListener ("INPUT_GAIN",    this);
-    audioProcessor.apvts.removeParameterListener ("OUTPUT_GAIN",   this);
-    audioProcessor.apvts.removeParameterListener ("PARAM_1",       this);
-    audioProcessor.apvts.removeParameterListener ("PARAM_2",       this);
-    audioProcessor.apvts.removeParameterListener ("BALANCE",       this);
-    audioProcessor.apvts.removeParameterListener ("PRESET",        this);
-    audioProcessor.apvts.removeParameterListener ("BYPASS",        this);
-    audioProcessor.apvts.removeParameterListener ("VINTAGE_12BIT", this);
-    setLookAndFeel (nullptr);
+    audioProcessor.apvts.removeParameterListener("INPUT_GAIN", this);
+    audioProcessor.apvts.removeParameterListener("OUTPUT_GAIN", this);
+    audioProcessor.apvts.removeParameterListener("PARAM_1", this);
+    audioProcessor.apvts.removeParameterListener("PARAM_2", this);
+    audioProcessor.apvts.removeParameterListener("BALANCE", this);
+    audioProcessor.apvts.removeParameterListener("BYPASS", this);
+    audioProcessor.apvts.removeParameterListener("PRESET", this);
+    audioProcessor.apvts.removeParameterListener("VINTAGE_12BIT", this);
+    setLookAndFeel(nullptr);
 }
+
+void SPX90_DSPAudioProcessorEditor::updateKnobLabelsForPreset()
+{
+    int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
+    const auto& presets = SPX90_DSPAudioProcessor::getPresets();
+    PresetCategory cat = presets[juce::jlimit(0, (int)presets.size() - 1, presetIdx)].category;
+
+    switch (cat)
+    {
+        case PresetCategory::Reverb:
+            param1Label.setText("REV TIME", juce::dontSendNotification);
+            param2Label.setText("PRE-DLY", juce::dontSendNotification);
+            break;
+        case PresetCategory::EarlyRef:
+        case PresetCategory::GateReverb:
+        case PresetCategory::ReverseGate:
+            param1Label.setText("ROOM SIZE", juce::dontSendNotification);
+            param2Label.setText("PRE-DLY", juce::dontSendNotification);
+            break;
+        case PresetCategory::Delay:
+            param1Label.setText("DLY TIME", juce::dontSendNotification);
+            param2Label.setText("FEEDBACK", juce::dontSendNotification);
+            break;
+        case PresetCategory::Freeze:
+        {
+            param1Label.setText("SMP TIME", juce::dontSendNotification);
+            param2Label.setText((presetIdx == 20) ? "TRIG LVL" : "SMP PITCH", juce::dontSendNotification);
+            break;
+        }
+        case PresetCategory::ModDelay:
+            param1Label.setText("DLY TIME", juce::dontSendNotification);
+            param2Label.setText("MOD DEPTH", juce::dontSendNotification);
+            break;
+        case PresetCategory::Chorus:
+        case PresetCategory::StereoFlange:
+        case PresetCategory::Tremolo:
+        case PresetCategory::Phaser:
+        case PresetCategory::Symphonic:
+        case PresetCategory::AutoPan:
+        case PresetCategory::Vibrato:
+            param1Label.setText("MOD FREQ", juce::dontSendNotification);
+            param2Label.setText("MOD DEPTH", juce::dontSendNotification);
+            break;
+        case PresetCategory::PitchChange:
+            param1Label.setText("PITCH", juce::dontSendNotification);
+            param2Label.setText("PTCH DLY", juce::dontSendNotification);
+            break;
+        case PresetCategory::NoiseGate:
+            param1Label.setText("THRESH", juce::dontSendNotification);
+            param2Label.setText("HOLD", juce::dontSendNotification);
+            break;
+        case PresetCategory::Compressor:
+            param1Label.setText("THRESH", juce::dontSendNotification);
+            param2Label.setText("RATIO", juce::dontSendNotification);
+            break;
+        case PresetCategory::ParametricEQ:
+            param1Label.setText("FREQ", juce::dontSendNotification);
+            param2Label.setText("GAIN", juce::dontSendNotification);
+            break;
+        case PresetCategory::Distortion:
+            param1Label.setText("DRIVE", juce::dontSendNotification);
+            param2Label.setText("TONE", juce::dontSendNotification);
+            break;
+        case PresetCategory::TriggeredPan:
+            param1Label.setText("PAN SPD", juce::dontSendNotification);
+            param2Label.setText("DEPTH", juce::dontSendNotification);
+            break;
+        case PresetCategory::FlangeGate:
+            param1Label.setText("FLG FRQ", juce::dontSendNotification);
+            param2Label.setText("GATE", juce::dontSendNotification);
+            break;
+    }
+}
+
 
 void SPX90_DSPAudioProcessorEditor::parameterChanged (const juce::String& parameterID, float newValue)
 {
     isAboutScrolling = false;
-    juce::MessageManager::callAsync ([this, parameterID, newValue]()
+    int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
+    const auto& presets = SPX90_DSPAudioProcessor::getPresets();
+    const auto& currentPreset = presets[juce::jlimit(0, (int)presets.size() - 1, presetIdx)];
+
+    lcdLine1 = currentPreset.name;
+
+    if (parameterID == "PRESET")
     {
-        if (parameterID == "PRESET")
-        {
-            updateLCDDisplay();
-            lcdTimeoutCounter = 0;
-        }
-        else
-        {
-            updateLCDDisplay();
-            lcdLine2 = audioProcessor.formatParameterForLCD (parameterID, newValue);
-            lcdTimeoutCounter = 60;
-        }
-        repaint();
-    });
+        if (auto* p1 = audioProcessor.apvts.getParameter("PARAM_1"))
+            p1->setValueNotifyingHost(currentPreset.defaultParam1);
+        if (auto* p2 = audioProcessor.apvts.getParameter("PARAM_2"))
+            p2->setValueNotifyingHost(currentPreset.defaultParam2);
+        if (auto* bal = audioProcessor.apvts.getParameter("BALANCE"))
+            bal->setValueNotifyingHost(currentPreset.defaultBalance);
+
+        updateKnobLabelsForPreset();
+        lcdLine2 = "PROGRAM RECALLED";
+    }
+    else
+    {
+        if (parameterID == "PARAM_1") selectedParamPage = 0;
+        else if (parameterID == "PARAM_2") selectedParamPage = 1;
+        else if (parameterID == "BALANCE") selectedParamPage = 2;
+
+        lcdLine2 = audioProcessor.formatParameterForLCD(parameterID, newValue);
+    }
+
+    lcdTimeoutCounter = 75;
+    repaint();
 }
 
 void SPX90_DSPAudioProcessorEditor::updateLCDDisplay()
 {
-    int idx = static_cast<int> (*audioProcessor.apvts.getRawParameterValue ("PRESET"));
+    int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
     const auto& presets = SPX90_DSPAudioProcessor::getPresets();
-    if (idx >= 0 && idx < (int) presets.size())
-    {
-        lcdLine1 = presets[(size_t) idx].name;
-    }
-    if (lcdTimeoutCounter == 0 && !isAboutScrolling)
-        lcdLine2 = audioProcessor.getActiveParamPageSummary (selectedParamPage);
+    const auto& currentPreset = presets[juce::jlimit(0, (int)presets.size() - 1, presetIdx)];
+
+    lcdLine1 = currentPreset.name;
+
+    if (*audioProcessor.apvts.getRawParameterValue("BYPASS") > 0.5f)
+        lcdLine2 = "BYPASS: ON (DIRECT)";
+    else
+        lcdLine2 = audioProcessor.getActiveParamPageSummary(selectedParamPage);
 }
 
 void SPX90_DSPAudioProcessorEditor::timerCallback()
 {
-    inputMeter.setLevels  (audioProcessor.inputLevelL.load(),  audioProcessor.inputLevelR.load());
-    outputMeter.setLevels (audioProcessor.outputLevelL.load(), audioProcessor.outputLevelR.load());
+    inputMeter.setLevels(audioProcessor.inputLevelL.load(), audioProcessor.inputLevelR.load());
+    outputMeter.setLevels(audioProcessor.outputLevelL.load(), audioProcessor.outputLevelR.load());
 
     if (isAboutScrolling)
     {
         const juce::String fullBanner = "                    *** SPX90_DSP v2.1.1 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
         const int windowWidth = 22;
-        int charOffset = aboutScrollTick / 3;
+        int charOffset = aboutScrollTick / 3; // Vitesse fluide (~10 caracteres/sec a 30 Hz)
 
         if (charOffset + windowWidth <= fullBanner.length())
         {
-            lcdLine2 = fullBanner.substring (charOffset, charOffset + windowWidth);
+            lcdLine2 = fullBanner.substring(charOffset, charOffset + windowWidth);
             aboutScrollTick++;
             repaint();
         }
@@ -321,7 +418,7 @@ void SPX90_DSPAudioProcessorEditor::timerCallback()
 
 void SPX90_DSPAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
 {
-    const float uiScale = (float) getWidth() / 920.0f;
+    float uiScale = (float)getWidth() / 920.0f;
     auto pos = event.position / uiScale;
 
     juce::Rectangle<float> logoZone (112.0f, 12.0f, 176.0f, 100.0f);
@@ -336,76 +433,66 @@ void SPX90_DSPAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
 
 void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    const float uiScale = (float) getWidth() / 920.0f;
+    float uiScale = (float) getWidth() / 920.0f;
     g.saveState();
     g.addTransform (juce::AffineTransform::scale (uiScale));
 
     g.fillAll (juce::Colour (0xff2c3038));
 
-    g.setColour (juce::Colour (0xff1a1d22));
-    g.fillRect (0.0f, 0.0f, 26.0f, 220.0f);
-    g.fillRect (920.0f - 26.0f, 0.0f, 26.0f, 220.0f);
+    g.setColour (juce::Colour (0xff1c1f24));
+    g.fillRect (0, 0, 26, 220);
+    g.fillRect (920 - 26, 0, 26, 220);
 
-    g.setColour (juce::Colour (0xff0d0f12));
-    for (float x : { 7.0f, 920.0f - 19.0f })
-    {
-        g.fillRoundedRectangle (x, 26.0f, 12.0f, 22.0f, 5.0f);
-        g.fillRoundedRectangle (x, 220.0f - 48.0f, 12.0f, 22.0f, 5.0f);
-    }
+    g.setColour (juce::Colour (0xff0e1013));
+    g.fillRoundedRectangle (6.0f, 22.0f, 14.0f, 8.0f, 4.0f);
+    g.fillRoundedRectangle (6.0f, 220.0f - 30.0f, 14.0f, 8.0f, 4.0f);
+    g.fillRoundedRectangle (920.0f - 20.0f, 22.0f, 14.0f, 8.0f, 4.0f);
+    g.fillRoundedRectangle (920.0f - 20.0f, 220.0f - 30.0f, 14.0f, 8.0f, 4.0f);
 
-    g.setColour (juce::Colour (0xff484f5c));
-    g.drawRect (26.0f, 4.0f, 920.0f - 52.0f, 212.0f, 1.5f);
+    // Logo YAMAHA SPX90 (x = 110..282)
+    float logoAreaX = 110.0f;
+    float logoAreaY = 18.0f;
+    float emblemRadius = 11.0f;
+    float emblemCX = logoAreaX + emblemRadius;
+    float emblemCY = logoAreaY + 13.0f;
 
-    // Logo YAMAHA + SPX90
-    float logoCx = 132.0f;
-    float logoCy = 34.0f;
-    float logoR  = 11.0f;
     g.setColour (juce::Colours::white);
-    g.drawEllipse (logoCx - logoR, logoCy - logoR, logoR * 2.0f, logoR * 2.0f, 1.5f);
+    g.drawEllipse (emblemCX - emblemRadius, emblemCY - emblemRadius,
+                   emblemRadius * 2.0f, emblemRadius * 2.0f, 1.4f);
 
-    for (int i = 0; i < 3; ++i)
+    for (int f = 0; f < 3; ++f)
     {
-        float ang = i * juce::MathConstants<float>::twoPi / 3.0f;
+        float forkAngle = f * (juce::MathConstants<float>::twoPi / 3.0f);
         juce::Path fork;
         fork.startNewSubPath (0.0f, 2.0f);
-        fork.lineTo (0.0f, -9.0f);
-        fork.startNewSubPath (-2.2f, -3.5f);
-        fork.lineTo (-2.2f, -8.5f);
-        fork.startNewSubPath (2.2f, -3.5f);
-        fork.lineTo (2.2f, -8.5f);
-        g.strokePath (fork, juce::PathStrokeType (1.2f), juce::AffineTransform::rotation (ang).translated (logoCx, logoCy));
+        fork.lineTo (0.0f, -emblemRadius + 2.0f);
+        fork.startNewSubPath (-1.8f, -3.5f);
+        fork.lineTo (-1.8f, -emblemRadius + 3.0f);
+        fork.startNewSubPath (1.8f, -3.5f);
+        fork.lineTo (1.8f, -emblemRadius + 3.0f);
+        fork.applyTransform (juce::AffineTransform::rotation (forkAngle).translated (emblemCX, emblemCY));
+        g.strokePath (fork, juce::PathStrokeType (1.1f));
     }
 
-    g.setFont (juce::Font (15.5f, juce::Font::bold));
-    g.drawText ("YAMAHA", 148.0f, 22.0f, 120.0f, 24.0f, juce::Justification::centredLeft);
+    g.setColour (juce::Colours::white);
+    g.setFont (juce::Font (17.5f, juce::Font::bold));
+    g.drawText ("YAMAHA", (int)(emblemCX + emblemRadius + 6.0f), (int)logoAreaY + 2, 130, 22,
+                juce::Justification::centredLeft);
 
-    g.setFont (juce::Font (26.0f, juce::Font::bold));
-    g.drawText ("SPX90", 118.0f, 46.0f, 155.0f, 30.0f, juce::Justification::centredLeft);
+    g.setColour (juce::Colour (0xffe6e9ef));
+    g.setFont (juce::Font (23.0f, juce::Font::bold));
+    g.drawText ("SPX90", (int)logoAreaX, (int)logoAreaY + 28, 170, 26,
+                juce::Justification::centredLeft);
 
     g.setColour (juce::Colour (0xff9aa3b2));
-    g.setFont (juce::Font (8.5f, juce::Font::bold));
-    g.drawText ("DIGITAL SOUND PROCESSOR", 118.0f, 76.0f, 165.0f, 14.0f, juce::Justification::centredLeft);
+    g.setFont (juce::Font (8.8f, juce::Font::bold));
+    g.drawText ("DIGITAL SOUND PROCESSOR", (int)logoAreaX, (int)logoAreaY + 54, 172, 14,
+                juce::Justification::centredLeft);
 
-    // Ecran LCD vert retro-eclaire
-    auto lcdBezel = juce::Rectangle<float> (296.0f, 16.0f, 294.0f, 78.0f);
-    g.setColour (juce::Colour (0xff12151a));
-    g.fillRoundedRectangle (lcdBezel, 6.0f);
-    g.setColour (juce::Colour (0xff4e5666));
-    g.drawRoundedRectangle (lcdBezel, 6.0f, 1.5f);
+    g.setColour (juce::Colour (0xff4c5361));
+    g.drawHorizontalLine ((int)logoAreaY + 72, logoAreaX, 278.0f);
 
-    auto lcdScreen = lcdBezel.reduced (6.0f);
-    g.setColour (juce::Colour (0xff78b833));
-    g.fillRoundedRectangle (lcdScreen, 3.0f);
-
-    g.setColour (juce::Colour (0xff132606));
-    g.setFont (juce::Font (juce::Font::getDefaultMonospacedFontName(), 19.0f, juce::Font::bold));
-    g.drawText (lcdLine1, lcdScreen.withHeight (34.0f).reduced (8.0f, 2.0f), juce::Justification::centredLeft);
-
-    g.setColour (juce::Colour (0xff1b3609));
-    g.setFont (juce::Font (juce::Font::getDefaultMonospacedFontName(), 15.5f, juce::Font::bold));
-    g.drawText (lcdLine2, lcdScreen.withTrimmedTop (34.0f).reduced (8.0f, 2.0f), juce::Justification::centredLeft);
-
-    // Graduations serigraphiees autour des 5 potentiometres
+    // Graduations autour des 5 potentiometres
     auto drawKnobScale = [&g, uiScale](const juce::Slider& knob, int styleType)
     {
         auto b = knob.getBounds().toFloat() / uiScale;
@@ -414,104 +501,126 @@ void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
         float cx = b.getCentreX();
         float cy = b.getCentreY();
         float baseR = (juce::jmin (b.getWidth(), b.getHeight()) * 0.5f) - 2.0f;
+        const float startRad = juce::degreesToRadians (-135.0f);
+        const float endRad   = juce::degreesToRadians (135.0f);
 
-        const float startAng = juce::degreesToRadians (225.0f);
-        const float endAng   = juce::degreesToRadians (495.0f);
+        g.setFont (juce::Font (8.2f, juce::Font::bold));
 
-        g.setColour (juce::Colour (0xffc8d0de));
-        g.setFont (juce::Font (7.5f, juce::Font::bold));
-
-        int numTicks = 11;
-        for (int i = 0; i < numTicks; ++i)
+        for (int step = 0; step <= 10; ++step)
         {
-            float norm = (float) i / (float) (numTicks - 1);
-            float ang = startAng + norm * (endAng - startAng);
-            bool isMajor = (i == 0 || i == 5 || i == 10);
+            float norm = (float)step / 10.0f;
+            float angle = startRad + norm * (endRad - startRad);
+            bool isMajor = (step % 2 == 0) || (step == 5);
 
-            float r1 = baseR + 2.5f;
-            float r2 = baseR + (isMajor ? 6.5f : 4.5f);
+            float innerR = baseR + 1.5f;
+            float outerR = baseR + (isMajor ? 5.5f : 3.5f);
+            float sinA = std::sin (angle);
+            float cosA = -std::cos (angle);
 
-            float s = std::sin (ang);
-            float c = -std::cos (ang);
-            g.drawLine (cx + s * r1, cy + c * r1, cx + s * r2, cy + c * r2, isMajor ? 1.3f : 0.9f);
+            g.setColour (isMajor ? juce::Colour (0xffd5dbe5) : juce::Colour (0xff7c8594));
+            g.drawLine (cx + sinA * innerR, cy + cosA * innerR,
+                        cx + sinA * outerR, cy + cosA * outerR,
+                        isMajor ? 1.3f : 0.9f);
 
-            if (isMajor)
+            juce::String labelStr;
+            if (styleType == 0 && step % 2 == 0)
+                labelStr = juce::String (step);
+            else if (styleType == 1)
+                labelStr = (step == 0) ? "D" : ((step == 5) ? "5" : ((step == 10) ? "E" : ""));
+            else if (styleType == 2 && (step == 0 || step == 5 || step == 10))
+                labelStr = juce::String (step);
+
+            if (labelStr.isNotEmpty())
             {
-                juce::String lbl;
-                if (styleType == 0)      lbl = (i == 0) ? "-24" : (i == 5 ? "0" : "+24");
-                else if (styleType == 1) lbl = (i == 0) ? "0"   : (i == 5 ? "5" : "10");
-                else                     lbl = (i == 0) ? "D"   : (i == 5 ? "50" : "E");
-
-                float tr = baseR + 12.5f;
-                auto txtBox = juce::Rectangle<float> (cx + s * tr - 11.0f, cy + c * tr - 5.0f, 22.0f, 10.0f);
-                g.drawText (lbl, txtBox, juce::Justification::centred);
+                float textR = baseR + 12.5f;
+                float tx = cx + sinA * textR;
+                float ty = cy + cosA * textR;
+                g.setColour (juce::Colour (0xffcfd6e0));
+                g.drawText (labelStr,
+                            juce::Rectangle<float> (tx - 9.0f, ty - 6.0f, 18.0f, 12.0f),
+                            juce::Justification::centred, false);
             }
         }
     };
 
     drawKnobScale (inputGainKnob,  0);
     drawKnobScale (outputGainKnob, 0);
-    drawKnobScale (param1Knob,     1);
-    drawKnobScale (param2Knob,     1);
-    drawKnobScale (balanceKnob,    2);
+    drawKnobScale (param1Knob,     2);
+    drawKnobScale (param2Knob,     2);
+    drawKnobScale (balanceKnob,    1);
 
+    // Ecran LCD vert retro-eclaire
+    juce::Rectangle<float> lcdBezel (290.0f, 18.0f, 300.0f, 76.0f);
+    g.setColour (juce::Colour (0xff141619));
+    g.fillRoundedRectangle (lcdBezel, 6.0f);
+
+    juce::Rectangle<float> lcdScreen = lcdBezel.reduced (6.0f);
+    g.setColour (juce::Colour (0xff78b833));
+    g.fillRoundedRectangle (lcdScreen, 3.0f);
+
+    g.setColour (juce::Colour (0xff132606));
+    g.setFont (juce::Font (juce::Font::getDefaultMonospacedFontName(), 17.0f, juce::Font::bold));
+    g.drawText (lcdLine1, lcdScreen.removeFromTop (30.0f).reduced (8.0f, 2.0f), juce::Justification::centredLeft);
+
+    g.setFont (juce::Font (juce::Font::getDefaultMonospacedFontName(), 15.5f, juce::Font::bold));
+    g.drawText (lcdLine2, lcdScreen.reduced (8.0f, 2.0f), juce::Justification::centredLeft);
     g.restoreState();
 }
 
 void SPX90_DSPAudioProcessorEditor::resized()
 {
-    const float uiScale = (float) getWidth() / 920.0f;
-    audioProcessor.uiScaleFactor.store (uiScale);
-
-    auto sRect = [uiScale](float x, float y, float w, float h)
+    float uiScale = (float)getWidth() / 920.0f;
+    audioProcessor.uiScaleFactor.store(uiScale);
+    auto scaleRect = [uiScale](int x, int y, int w, int h) -> juce::Rectangle<int>
     {
-        return juce::Rectangle<float> (x * uiScale, y * uiScale, w * uiScale, h * uiScale).toNearestInt();
+        return juce::Rectangle<int>(
+            juce::roundToInt(x * uiScale),
+            juce::roundToInt(y * uiScale),
+            juce::roundToInt(w * uiScale),
+            juce::roundToInt(h * uiScale)
+        );
     };
 
-    const float baseW = 920.0f;
-    const float baseH = 220.0f;
-    const float margin = 34.0f;
-    const float meterW = 64.0f;
-    const float meterH = 184.0f;
-    const float meterY = (baseH - meterH) * 0.5f;
+    const int baseW = 920;
+    const int baseH = 220;
+    int margin = 34;
+    int meterW = 64;
+    int meterH = 184;
+    int meterY = (baseH - meterH) / 2;
 
-    inputMeter.setBounds  (sRect (margin, meterY, meterW, meterH));
-    outputMeter.setBounds (sRect (baseW - margin - meterW, meterY, meterW, meterH));
+    inputMeter.setBounds (scaleRect(margin, meterY, meterW, meterH));
+    outputMeter.setBounds (scaleRect(baseW - margin - meterW, meterY, meterW, meterH));
 
-    const float knobSize = 54.0f;
-    const float knobY = 120.0f;
+    int knobSize = 54;
+    int knobY = 120;
 
-    inputGainKnob.setBounds (sRect (margin + meterW + 18.0f, knobY, knobSize, knobSize));
-    inputLabel.setBounds    (sRect (margin + meterW + 12.0f, knobY + knobSize + 2.0f, knobSize + 12.0f, 18.0f));
+    inputGainKnob.setBounds (scaleRect(margin + meterW + 18, knobY, knobSize, knobSize));
+    inputLabel.setBounds (scaleRect(margin + meterW + 12, knobY + knobSize + 2, knobSize + 12, 18));
 
-    const float outKnobX = baseW - margin - meterW - 18.0f - knobSize;
-    outputGainKnob.setBounds (sRect (outKnobX, knobY, knobSize, knobSize));
-    outputLabel.setBounds    (sRect (outKnobX - 6.0f, knobY + knobSize + 2.0f, knobSize + 12.0f, 18.0f));
+    int outKnobX = baseW - margin - meterW - 18 - knobSize;
+    outputGainKnob.setBounds (scaleRect(outKnobX, knobY, knobSize, knobSize));
+    outputLabel.setBounds (scaleRect(outKnobX - 6, knobY + knobSize + 2, knobSize + 12, 18));
 
-    const float rightPanelX = 606.0f;
-    presetSelector.setBounds (sRect (rightPanelX, 18.0f, 196.0f, 26.0f));
+    int rightPanelX = 606;
+    presetSelector.setBounds (scaleRect(rightPanelX, 18, 196, 26));
 
-    const float btnW = 62.0f;
-    const float btnH = 38.0f;
-    const float btnY = 54.0f;
-    paramSelectButton.setBounds (sRect (rightPanelX, btnY, btnW, btnH));
-    triggerButton.setBounds     (sRect (rightPanelX + btnW + 5.0f, btnY, btnW, btnH));
-    bypassButton.setBounds      (sRect (rightPanelX + (btnW + 5.0f) * 2.0f, btnY, btnW, btnH));
-    bit12Button.setBounds       (sRect (rightPanelX, 134.0f, btnW, 36.0f));
+    int btnW = 62;
+    int btnH = 38;
+    int btnY = 54;
+    paramSelectButton.setBounds (scaleRect(rightPanelX, btnY, btnW, btnH));
+    triggerButton.setBounds     (scaleRect(rightPanelX + btnW + 5, btnY, btnW, btnH));
+    bypassButton.setBounds      (scaleRect(rightPanelX + (btnW + 5) * 2, btnY, btnW, btnH));
+    bit12Button.setBounds       (scaleRect(rightPanelX, 134, btnW, 36));
 
-    const float centerStartX = 298.0f;
-    const float spacing = 98.0f;
+    int centerStartX = 298;
+    int spacing = 98;
 
-    param1Knob.setBounds  (sRect (centerStartX, knobY, knobSize, knobSize));
-    param1Label.setBounds (sRect (centerStartX - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
+    param1Knob.setBounds (scaleRect(centerStartX, knobY, knobSize, knobSize));
+    param1Label.setBounds (scaleRect(centerStartX - 8, knobY + knobSize + 2, knobSize + 16, 18));
 
-    param2Knob.setBounds  (sRect (centerStartX + spacing, knobY, knobSize, knobSize));
-    param2Label.setBounds (sRect (centerStartX + spacing - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
+    param2Knob.setBounds (scaleRect(centerStartX + spacing, knobY, knobSize, knobSize));
+    param2Label.setBounds (scaleRect(centerStartX + spacing - 8, knobY + knobSize + 2, knobSize + 16, 18));
 
-    balanceKnob.setBounds  (sRect (centerStartX + spacing * 2.0f, knobY, knobSize, knobSize));
-    balanceLabel.setBounds (sRect (centerStartX + spacing * 2.0f - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
-
-    juce::Font labelFont (11.5f * uiScale, juce::Font::bold);
-    for (auto* lbl : { &inputLabel, &outputLabel, &param1Label, &param2Label, &balanceLabel })
-        lbl->setFont (labelFont);
+    balanceKnob.setBounds (scaleRect(centerStartX + spacing * 2, knobY, knobSize, knobSize));
+    balanceLabel.setBounds (scaleRect(centerStartX + spacing * 2 - 8, knobY + knobSize + 2, knobSize + 16, 18));
 }
