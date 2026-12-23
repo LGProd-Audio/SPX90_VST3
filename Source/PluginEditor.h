@@ -65,7 +65,6 @@ private:
     void updateKnobLabelsForPreset();
 
     SPX90_DSPAudioProcessor& audioProcessor;
-    juce::Component mainContainer;
     juce::ComponentBoundsConstrainer resizeConstrainer;
     std::unique_ptr<juce::ResizableCornerComponent> resizerCorner;
     SPX90LookAndFeel spxLookAndFeel;
