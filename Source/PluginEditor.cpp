@@ -433,7 +433,8 @@ void SPX90_DSPAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
 
 void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    float uiScale = 920.0f / 920.0f;
+    const float uiScale = (float) getWidth() / 920.0f;
+    g.saveState();
     g.addTransform (juce::AffineTransform::scale (uiScale));
 
     g.fillAll (juce::Colour (0xff2c3038));
@@ -563,62 +564,63 @@ void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setFont (juce::Font (juce::Font::getDefaultMonospacedFontName(), 15.5f, juce::Font::bold));
     g.drawText (lcdLine2, lcdScreen.reduced (8.0f, 2.0f), juce::Justification::centredLeft);
+    g.restoreState();
 }
 
 void SPX90_DSPAudioProcessorEditor::resized()
 {
-    float uiScale = (float)getWidth() / 920.0f;
-    audioProcessor.uiScaleFactor.store(uiScale);
-    auto scaleRect = [uiScale](int x, int y, int w, int h) -> juce::Rectangle<int>
+    const float uiScale = (float) getWidth() / 920.0f;
+    audioProcessor.uiScaleFactor.store (uiScale);
+
+    auto sRect = [uiScale](float x, float y, float w, float h) -> juce::Rectangle<int>
     {
-        return juce::Rectangle<int>(
-            juce::roundToInt(x * uiScale),
-            juce::roundToInt(y * uiScale),
-            juce::roundToInt(w * uiScale),
-            juce::roundToInt(h * uiScale)
-        );
+        return juce::Rectangle<float>(x * uiScale, y * uiScale, w * uiScale, h * uiScale).toNearestInt();
     };
 
-    const int baseW = 920;
-    const int baseH = 220;
-    int margin = 34;
-    int meterW = 64;
-    int meterH = 184;
-    int meterY = (baseH - meterH) / 2;
+    const float baseW = 920.0f;
+    const float baseH = 220.0f;
+    const float margin = 34.0f;
+    const float meterW = 64.0f;
+    const float meterH = 184.0f;
+    const float meterY = (baseH - meterH) * 0.5f;
 
-    inputMeter.setBounds (scaleRect(margin, meterY, meterW, meterH));
-    outputMeter.setBounds (scaleRect(baseW - margin - meterW, meterY, meterW, meterH));
+    inputMeter.setBounds  (sRect(margin, meterY, meterW, meterH));
+    outputMeter.setBounds (sRect(baseW - margin - meterW, meterY, meterW, meterH));
 
-    int knobSize = 54;
-    int knobY = 120;
+    const float knobSize = 54.0f;
+    const float knobY = 120.0f;
 
-    inputGainKnob.setBounds (scaleRect(margin + meterW + 18, knobY, knobSize, knobSize));
-    inputLabel.setBounds (scaleRect(margin + meterW + 12, knobY + knobSize + 2, knobSize + 12, 18));
+    inputGainKnob.setBounds (sRect(margin + meterW + 18.0f, knobY, knobSize, knobSize));
+    inputLabel.setBounds    (sRect(margin + meterW + 12.0f, knobY + knobSize + 2.0f, knobSize + 12.0f, 18.0f));
 
-    int outKnobX = baseW - margin - meterW - 18 - knobSize;
-    outputGainKnob.setBounds (scaleRect(outKnobX, knobY, knobSize, knobSize));
-    outputLabel.setBounds (scaleRect(outKnobX - 6, knobY + knobSize + 2, knobSize + 12, 18));
+    const float outKnobX = baseW - margin - meterW - 18.0f - knobSize;
+    outputGainKnob.setBounds (sRect(outKnobX, knobY, knobSize, knobSize));
+    outputLabel.setBounds    (sRect(outKnobX - 6.0f, knobY + knobSize + 2.0f, knobSize + 12.0f, 18.0f));
 
-    int rightPanelX = 606;
-    presetSelector.setBounds (scaleRect(rightPanelX, 18, 196, 26));
+    const float rightPanelX = 606.0f;
+    presetSelector.setBounds (sRect(rightPanelX, 18.0f, 196.0f, 26.0f));
 
-    int btnW = 62;
-    int btnH = 38;
-    int btnY = 54;
-    paramSelectButton.setBounds (scaleRect(rightPanelX, btnY, btnW, btnH));
-    triggerButton.setBounds     (scaleRect(rightPanelX + btnW + 5, btnY, btnW, btnH));
-    bypassButton.setBounds      (scaleRect(rightPanelX + (btnW + 5) * 2, btnY, btnW, btnH));
-    bit12Button.setBounds       (scaleRect(rightPanelX, 134, btnW, 36));
+    const float btnW = 62.0f;
+    const float btnH = 38.0f;
+    const float btnY = 54.0f;
+    paramSelectButton.setBounds (sRect(rightPanelX, btnY, btnW, btnH));
+    triggerButton.setBounds     (sRect(rightPanelX + btnW + 5.0f, btnY, btnW, btnH));
+    bypassButton.setBounds      (sRect(rightPanelX + (btnW + 5.0f) * 2.0f, btnY, btnW, btnH));
+    bit12Button.setBounds       (sRect(rightPanelX, 134.0f, btnW, 36.0f));
 
-    int centerStartX = 298;
-    int spacing = 98;
+    const float centerStartX = 298.0f;
+    const float spacing = 98.0f;
 
-    param1Knob.setBounds (scaleRect(centerStartX, knobY, knobSize, knobSize));
-    param1Label.setBounds (scaleRect(centerStartX - 8, knobY + knobSize + 2, knobSize + 16, 18));
+    param1Knob.setBounds (sRect(centerStartX, knobY, knobSize, knobSize));
+    param1Label.setBounds (sRect(centerStartX - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
 
-    param2Knob.setBounds (scaleRect(centerStartX + spacing, knobY, knobSize, knobSize));
-    param2Label.setBounds (scaleRect(centerStartX + spacing - 8, knobY + knobSize + 2, knobSize + 16, 18));
+    param2Knob.setBounds (sRect(centerStartX + spacing, knobY, knobSize, knobSize));
+    param2Label.setBounds (sRect(centerStartX + spacing - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
 
-    balanceKnob.setBounds (scaleRect(centerStartX + spacing * 2, knobY, knobSize, knobSize));
-    balanceLabel.setBounds (scaleRect(centerStartX + spacing * 2 - 8, knobY + knobSize + 2, knobSize + 16, 18));
+    balanceKnob.setBounds (sRect(centerStartX + spacing * 2.0f, knobY, knobSize, knobSize));
+    balanceLabel.setBounds (sRect(centerStartX + spacing * 2.0f - 8.0f, knobY + knobSize + 2.0f, knobSize + 16.0f, 18.0f));
+
+    juce::Font labelFont (11.5f * uiScale, juce::Font::bold);
+    for (auto* lbl : { &inputLabel, &outputLabel, &param1Label, &param2Label, &balanceLabel })
+        lbl->setFont (labelFont);
 }
