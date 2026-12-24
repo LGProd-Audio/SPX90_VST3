@@ -1,15 +1,13 @@
+![Accessit Compressor](assets/screenshot.png)
+
 # SPX90_DSP (v2.1.1) — Émulation VST3 / AU / Standalone du Yamaha SPX90
 
-<p align="center">
-  <img src="Resources/screenshot.png" alt="Interface graphique MicroVerb II" width="760">
-</p>
 
 
 Plugin audio multi-effets développé en C++ avec le framework **JUCE**, reproduisant fidèlement l'architecture DSP, les 30 programmes d'usine et l'ergonomie rack 19" du **Yamaha SPX90 Digital Sound Processor (1985)**.
 
 ---
 
-![Interface SPX90_DSP](Assets/screenshot.png)
 
 ## Téléchargement (macOS & Windows)
 
