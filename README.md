@@ -4,6 +4,8 @@ Plugin audio multi-effets développé en C++ avec le framework **JUCE**, reprodu
 
 ---
 
+![Interface SPX90_DSP](Assets/screenshot.png)
+
 ## Téléchargement (macOS & Windows)
 
 Téléchargez directement les installateurs prêts à l'emploi (VST3, Audio Unit et Standalone) depuis la page officielle des versions :
