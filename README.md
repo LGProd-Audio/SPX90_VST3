@@ -1,5 +1,10 @@
 ![Accessit Compressor](assets/screenshot.png)
 
+<p align="center">
+  <img src="Resources/screenshot.png" alt="Interface graphique MicroVerb II" width="760">
+</p>
+
+
 # SPX90_DSP (v2.1.1) — Émulation VST3 / AU / Standalone du Yamaha SPX90
 
 
