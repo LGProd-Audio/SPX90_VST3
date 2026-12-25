@@ -1,5 +1,3 @@
-![Accessit Compressor](assets/screenshot.png)
-
 <p align="center">
   <img src="Resources/screenshot.png" alt="Interface graphique MicroVerb II" width="760">
 </p>
