@@ -40,6 +40,7 @@ jobs:
           if (-not $exe)  { throw "SPX90_DSP.exe Release introuvable dans build_win !" }
 
           robocopy "$($vst3.FullName)" "release_win\VST3\SPX90_DSP.vst3" /E /NFL /NDL /NJH /NJS
+          if ($LASTEXITCODE -le 7) { $global:LASTEXITCODE = 0 }
           Copy-Item -Force "$($exe.FullName)" "release_win\Standalone\SPX90_DSP.exe"
 
           Write-Host "=== CONTENU DU PACKAGE WINDOWS ==="
