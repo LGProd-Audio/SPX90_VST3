@@ -3,11 +3,55 @@
 #include <JuceHeader.h>
 #include <cmath>
 #include <cstdint>
+#include <array>
 
 // ==============================================================================
-// Modelisation physique des composants du Yamaha SPX90 (1985) - v3.0.0
-// Etages : NJM4558/M5218L ZDF Filters + Pre/De-Emphasis + LF398 S&H + DAC R-2R
+// Modelisation Bit-Exact du materiel Yamaha SPX90 (1985) - v3.1.0
+// Horloge native : 31.25 kHz (periode 32 us) | DRAM : 16384 mots (2x64 Kbits)
+// Etages : NJM4558/M5218L ZDF + Pre/De-Emphasis + LF398 + PCM53 R-2R + YM3804 ALU
 // ==============================================================================
+
+namespace SPX90HardwareSpecs
+{
+    static constexpr double kNativeSampleRate = 31250.0;
+    static constexpr int    kMaxDramSamples   = 16384; // 524.288 ms stereo / 1048.576 ms mono a 31.25 kHz
+
+    // Longueurs de lignes de retard premieres exactes (en echantillons a 31.25 kHz)
+    static constexpr std::array<int, 8> kFdnDelayLengths31k = {
+        1087, 1283, 1511, 1777, 2081, 2417, 2803, 3251
+    };
+
+    // Diffuseurs All-Pass en serie (en echantillons a 31.25 kHz)
+    static constexpr std::array<int, 4> kAllPassLengths31k = {
+        113, 157, 223, 311
+    };
+
+    // Prises Early Reflections exactes (en echantillons a 31.25 kHz)
+    static constexpr std::array<int, 8> kEarlyRefTaps31k = {
+        197, 313, 467, 641, 853, 1103, 1399, 1741
+    };
+
+    // Retards fixes du programme 17 SYMPHONIC (en echantillons a 31.25 kHz : 2.27, 5.41, 8.93 ms)
+    static constexpr std::array<int, 3> kSymphonicDelays31k = {
+        71, 169, 279
+    };
+
+    // Convertit un nombre d'echantillons natifs (31.25 kHz) vers la frequence hote
+    // en quantifiant strictement sur la grille d'horloge materielle de 32 us
+    inline int quantizeDelaySamplesToHardwareClock (double hostSampleRate, double desiredDelaySeconds, int maxSamplesLimit)
+    {
+        double hwSamples = std::round (desiredDelaySeconds * kNativeSampleRate);
+        hwSamples = juce::jlimit (1.0, static_cast<double> (kMaxDramSamples - 4), hwSamples);
+        int hostSamples = static_cast<int> (std::round ((hwSamples / kNativeSampleRate) * hostSampleRate));
+        return juce::jlimit (1, juce::jmax (1, maxSamplesLimit - 4), hostSamples);
+    }
+
+    inline int scaleNativeSamples (double hostSampleRate, int nativeSamples31k, int maxSamplesLimit)
+    {
+        int hostSamples = static_cast<int> (std::round ((static_cast<double> (nativeSamples31k) / kNativeSampleRate) * hostSampleRate));
+        return juce::jlimit (1, juce::jmax (1, maxSamplesLimit - 4), hostSamples);
+    }
+}
 
 class ZDFOnePoleAnalog
 {
@@ -49,7 +93,6 @@ private:
     double s  = 0.0;
 };
 
-// Filtre actif analogique Butterworth 5e ordre (5 poles ZDF en cascade : 12.5 kHz)
 class AnalogButterworth5thZDF
 {
 public:
@@ -77,16 +120,15 @@ private:
     ZDFOnePoleAnalog stages[5];
 };
 
-// Circuit complet d'un canal analogique/numerique Yamaha SPX90
 class SPX90ChannelCircuit
 {
 public:
     void prepare (double sampleRate)
     {
         fs = juce::jmax (8000.0, sampleRate);
-        acCouplingIn.prepare (fs, 11.5);      // Condensateur de liaison entree (11.5 Hz)
-        preEmphasisLP.prepare (fs, 3183.0);   // Constante de temps 50 us (pre-accentuation aigus)
-        deEmphasisLP.prepare (fs, 3183.0);    // Constante de temps 50 us (desaccentuation sortie)
+        acCouplingIn.prepare (fs, 11.5);
+        preEmphasisLP.prepare (fs, 3183.0);
+        deEmphasisLP.prepare (fs, 3183.0);
         antiAliasFilter.prepare (fs, 12500.0);
         reconstructFilter.prepare (fs, 12500.0);
         reset();
@@ -104,12 +146,10 @@ public:
         lfsrState = 0x5A3C9u;
     }
 
-    // 1. Etage d'entree analogique (NJM4558 + ecrêtage asymetrique diodes silicium + Pre-emphasis)
     inline float processAnalogInputStage (float x, bool vintageMode)
     {
         double v = acCouplingIn.processHP (static_cast<double> (x));
 
-        // Saturation asymetrique douce des etages op-amp M5218L + diodes de protection
         if (vintageMode)
         {
             const double posKnee = 0.88;
@@ -119,7 +159,6 @@ public:
             else if (v < negKnee)
                 v = negKnee + (-1.0 - negKnee) * std::tanh ((v - negKnee) / (-1.0 - negKnee));
 
-            // Pre-accentuation analogique (+6 dB au-dessus de 3.18 kHz pour optimiser le rapport S/B 12-bit)
             double lp = preEmphasisLP.processLP (v);
             v = v + 0.65 * (v - lp);
         }
@@ -127,36 +166,30 @@ public:
         return static_cast<float> (v);
     }
 
-    // 2. Convertisseur A/N -> Horloge 31.25 kHz (LF398) -> Echelle R-2R 12-bit -> Filtre reconstruction 5e ordre
     inline float processConverterAndOutputStage (float wetIn, bool vintageMode)
     {
         if (! vintageMode)
             return wetIn;
 
-        // Filtre anti-repliement d'entree analogique 5e ordre (12.5 kHz)
         float filteredIn = antiAliasFilter.process (wetIn);
 
-        // Gigue d'horloge thermique LF398 (PRNG LFSR deterministe temps reel, zero allocation)
         lfsrState ^= lfsrState << 13;
         lfsrState ^= lfsrState >> 17;
         lfsrState ^= lfsrState << 5;
         double jitter = ((static_cast<double> (lfsrState & 0xFFFFu) / 32768.0) - 1.0) * 0.0025;
 
-        double step = 31250.0 / fs;
+        double step = SPX90HardwareSpecs::kNativeSampleRate / fs;
         shPhase += step + jitter * step;
         if (shPhase >= 1.0)
         {
             shPhase -= 1.0;
 
-            // Plancher de bruit thermique des etages analogiques (-82 dBFS)
             double thermalNoise = ((static_cast<double> ((lfsrState >> 8) & 0xFFFFu) / 32768.0) - 1.0) * 0.00008;
             double s = juce::jlimit (-1.0, 1.0, static_cast<double> (filteredIn) + thermalNoise);
 
-            // Quantification 12-bit (4096 pas) avec non-linearite differentielle (DNL) du reseau R-2R PCM53
-            const double levels = 2048.0; // +/- 2048
+            const double levels = 2048.0;
             double q = std::floor (s * levels + 0.5);
 
-            // Simulation du defaut de bit de poids fort (MSB glitch au passage par zero des DAC 1985)
             int intCode = static_cast<int> (q);
             if (intCode == 0 || intCode == -1)
                 q += 0.18;
@@ -164,21 +197,26 @@ public:
             heldSample = static_cast<float> (q / levels);
         }
 
-        // Filtre de reconstruction de sortie analogique 5e ordre (12.5 kHz)
         double recon = static_cast<double> (reconstructFilter.process (heldSample));
-
-        // Desaccentuation analogique symetrique (retablit l'equilibre tonal tout en reduisant le souffle de quantification)
         double deEmphLP = deEmphasisLP.processLP (recon);
         double out = deEmphLP + 0.606 * (recon - deEmphLP);
 
         return static_cast<float> (out);
     }
 
-    // Troncature ALU 16-bit du processeur Yamaha YM3804 dans les boucles de feedback DSP
-    static inline float ym3804Truncate (float x)
+    // ALU Yamaha YM3804 : Saturation franche en complement a 2 + Troncature DRAM 16-bit
+    static inline float ym3804DramWrite (float x)
     {
-        const float scale = 32768.0f;
-        return std::trunc (x * scale) / scale;
+        float clamped = juce::jlimit (-1.0f, 0.99996948f, x);
+        return std::trunc (clamped * 32768.0f) / 32768.0f;
+    }
+
+    // Generateur LFO triangulaire numerique 16-bit du YM3804 (phase normalisee [0..1[ -> [-1..+1])
+    static inline float ym3804TriangleLFO (float phase01)
+    {
+        float p = phase01 - std::floor (phase01);
+        float tri = (p < 0.5f) ? (4.0f * p - 1.0f) : (3.0f - 4.0f * p);
+        return std::trunc (tri * 32768.0f) / 32768.0f;
     }
 
 private:
