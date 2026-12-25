@@ -137,3 +137,23 @@ Copier ensuite `SPX90_DSP.vst3` dans `C:\Program Files\Common Files\VST3\`.
 ## 5. Licence
 
 Ce projet est distribué gratuitement sous licence libre **GNU General Public License v3.0 (GPLv3)** (voir le fichier [LICENSE](LICENSE)), conformément aux conditions d'utilisation Open Source du framework **JUCE**. Vous êtes libre de l'utiliser, de le modifier et de le redistribuer sous les mêmes termes.
+
+---
+
+## English Documentation
+
+# SPX90_DSP (v3.1.0) — VST3 / AU / Standalone Emulation of the Yamaha SPX90
+
+Multi-effects audio plugin built in C++ with the **JUCE** framework, faithfully replicating the DSP architecture, all 30 factory presets, and the 19" rack ergonomics of the **Yamaha SPX90 Digital Sound Processor (1985)**.
+
+### Download (macOS & Windows)
+Download ready-to-use installers (VST3, Audio Unit, and Standalone) directly from the [GitHub Releases page](https://github.com "SPX90_DSP Releases"):
+* **macOS (Apple Silicon & Intel)**: `SPX90_DSP_v3.1.0_macOS.pkg` *(run `xattr -cr SPX90_DSP_v3.1.0_macOS.pkg` in Terminal if Gatekeeper blocks the unsigned package)*.
+* **Windows (64-bit)**: `SPX90_DSP_v3.1.0_Windows_x64.zip` *(includes `SPX90_DSP.vst3`, `SPX90_DSP.exe`, and `Installer_VST3_Windows.bat`)*.
+
+### What's New in v3.1.0 (Bit-Exact YM3804 & Circuit Modeling)
+* **Bit-Exact Yamaha `YM3804` Digital Core**: Native `31.25 kHz` (`32 µs`) internal clock grid, `16,384`-word DRAM memory (`2 × 64 Kbits`), exact prime delay lengths (`1087`–`3251` FDN samples, `71/169/279` samples for *17 Symphonic*), and 16-bit two's complement saturation (`ym3804DramWrite`).
+* **Virtual Analog Circuit Modeling**: `NJM4558` / `M5218L` input preamps, AC capacitive coupling (`11.5 Hz`), `50 µs` pre-emphasis / de-emphasis stages, 5th-order Zero-Delay Feedback (`ZDF`) Butterworth filters (`12.5 kHz`), and 12-bit R-2R `PCM53` DAC conversion.
+
+### License
+Free and open-source software distributed under the **GNU General Public License v3.0 (GPLv3)** (see `LICENSE`).
