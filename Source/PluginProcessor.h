@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "SPX90HardwareCircuit.h"
 #include <array>
 #include <vector>
 #include <atomic>
@@ -116,6 +117,7 @@ private:
     void resetFdnReverb();
 
     // Buffers pre-alloues (Zero-allocation dans processBlock)
+    SPX90ChannelCircuit hwCircuitL, hwCircuitR;
     juce::AudioBuffer<float> dryBuffer;
     juce::AudioBuffer<float> delayBuffer;
 

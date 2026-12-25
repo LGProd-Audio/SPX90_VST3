@@ -314,6 +314,8 @@ void SPX90_DSPAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     }
     resetFdnReverb();
 
+    hwCircuitL.prepare (sampleRate);
+    hwCircuitR.prepare (sampleRate);
     dryBuffer.setSize (2, samplesPerBlock + 64);
     dryBuffer.clear();
 
@@ -1282,17 +1284,9 @@ void SPX90_DSPAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
             const float* dry = dryBuffer.getReadPointer (ch);
             float processedWet = wet[i] * fadeEnv;
 
-            if (is12BitOn)
-            {
-                processedWet = (ch == 0) ? lowPassL.processSample(processedWet) : lowPassR.processSample(processedWet);
-                if (takeNewSample)
-                {
-                    float quant = std::round(processedWet * 4096.0f) / 4096.0f;
-                    if (ch == 0) shHeldL = quant;
-                    else shHeldR = quant;
-                }
-                processedWet = (ch == 0) ? shHeldL : shHeldR;
-            }
+            processedWet = (ch == 0)
+                ? hwCircuitL.processConverterAndOutputStage (processedWet, is12BitOn)
+                : hwCircuitR.processConverterAndOutputStage (processedWet, is12BitOn);
 
             float outSample = (dry[i] * (1.0f - curBal) + processedWet * curBal) * curOut;
             wet[i] = std::isfinite(outSample) ? outSample : 0.0f;

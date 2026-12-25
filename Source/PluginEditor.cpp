@@ -389,7 +389,7 @@ void SPX90_DSPAudioProcessorEditor::timerCallback()
 
     if (isAboutScrolling)
     {
-        const juce::String fullBanner = "                    *** SPX90_DSP v2.1.1 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
+        const juce::String fullBanner = "                    *** SPX90_DSP v3.0.0 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
         const int windowWidth = 22;
         int charOffset = aboutScrollTick / 3; // Vitesse fluide (~10 caracteres/sec a 30 Hz)
 
