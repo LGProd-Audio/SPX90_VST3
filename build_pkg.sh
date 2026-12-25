@@ -72,7 +72,7 @@ fi
 echo "=========================================="
 echo "3. Signature des bundles (.vst3 / .component / .app)"
 echo "=========================================="
-SIGN_OPTS=(--force --deep --sign "$APP_SIGN_ID")
+SIGN_OPTS=(--force --deep --entitlements "$PROJECT_DIR/Assets/entitlements.plist" --sign "$APP_SIGN_ID")
 if [[ "$APP_SIGN_ID" != "-" ]]; then
     SIGN_OPTS+=(--options runtime --timestamp)
 fi

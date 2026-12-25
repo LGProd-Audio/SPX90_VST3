@@ -382,7 +382,9 @@ bool SPX90_DSPAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts
      && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
 
-    if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet())
+    if (layouts.getMainInputChannelSet() != juce::AudioChannelSet::mono()
+     && layouts.getMainInputChannelSet() != juce::AudioChannelSet::stereo()
+     && ! layouts.getMainInputChannelSet().isDisabled())
         return false;
 
     return true;

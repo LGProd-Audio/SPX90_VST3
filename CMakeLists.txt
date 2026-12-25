@@ -6,6 +6,8 @@ set(CMAKE_CXX_STANDARD 17)
 add_subdirectory(JUCE)
 
 juce_add_plugin(SPX90_DSP
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "SPX90_DSP requires audio input access to process sound."
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/SPX90_Icon_1024.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/SPX90_Icon_1024.png"
     COMPANY_NAME "VintageDSP"
