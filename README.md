@@ -1,8 +1,7 @@
 ![Interface graphique SPX90_DSP](Assets/screenshot.png)
 
 <p align="center">
-  <img src="Assets/screenshot.png" alt="Interface graphique SPX90_DSP" width="760">
-</p>
+  </p>
 
 
 # SPX90_DSP (v3.4.0) — Émulation VST3 / AU / Standalone du Yamaha SPX90
