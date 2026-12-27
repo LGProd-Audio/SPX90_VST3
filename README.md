@@ -58,6 +58,7 @@ SPX90_VST3/
 | `BALANCE` | Potentiomètre `BALANCE` | `0%` (`D`) à `100%` (`E`) | Mélange lissé entre le signal direct (*Dry*) et l'effet (*Effect*) |
 | `PRESET` | Sélecteur LCD | `01` à `30` | Sélection et rappel des valeurs d'usine des 30 programmes avec micro-fondu anti-clic |
 | `VINTAGE_12BIT` | Touche `12-BIT` (LED Ambre) | `ON` / `OFF` | Active (`ON`) ou désactive (`OFF`) l'horloge 31.25 kHz, le filtre 12 kHz et la quantification 12 bits |
+| `MONO_SUM` | Touche `MONO IN` (LED Bleue) | `ON` / `OFF` | Active (`ON`) la sommation mono d'entrée fidèle au convertisseur A/N d'origine ou laisse passer la stéréo intégrale (`OFF`) |
 | `BYPASS` | Touche `BYPASS` (LED Rouge) | `OFF` / `ON` | Court-circuite le traitement DSP |
 | *(Action UI)* | Touche `PARAM` (LED Verte) | Pages `0` à `3` | Fait défiler l'affichage LCD entre `PARAM 1`, `PARAM 2`, `BALANCE` et `12-BIT` |
 | *(Action UI)* | Touche `TRIGGER` (LED Jaune) | Impulsion | Déclenche manuellement les Gates, Triggered Pan et le Sampler Freeze |

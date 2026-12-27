@@ -176,6 +176,9 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     bit12Button.setClickingTogglesState(true);
     addAndMakeVisible(bit12Button);
 
+    monoSumButton.setClickingTogglesState(true);
+    addAndMakeVisible(monoSumButton);
+
     paramSelectButton.setClickingTogglesState(false);
     paramSelectButton.onClick = [this]()
     {
@@ -223,6 +226,7 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     presetAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, "PRESET", presetSelector);
     bypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, "BYPASS", bypassButton);
     bit12Attachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, "VINTAGE_12BIT", bit12Button);
+    monoSumAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, "MONO_SUM", monoSumButton);
 
     audioProcessor.apvts.addParameterListener("INPUT_GAIN", this);
     audioProcessor.apvts.addParameterListener("OUTPUT_GAIN", this);
@@ -236,6 +240,7 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     updateLCDDisplay();
 
     audioProcessor.apvts.addParameterListener("VINTAGE_12BIT", this);
+    audioProcessor.apvts.addParameterListener("MONO_SUM", this);
     setResizable (true, true);
     setResizeLimits (920, 220, 1840, 440);
     getConstrainer()->setFixedAspectRatio (920.0 / 220.0);
@@ -257,6 +262,7 @@ SPX90_DSPAudioProcessorEditor::~SPX90_DSPAudioProcessorEditor()
     audioProcessor.apvts.removeParameterListener("BYPASS", this);
     audioProcessor.apvts.removeParameterListener("PRESET", this);
     audioProcessor.apvts.removeParameterListener("VINTAGE_12BIT", this);
+    audioProcessor.apvts.removeParameterListener("MONO_SUM", this);
     setLookAndFeel(nullptr);
 }
 
@@ -611,6 +617,7 @@ void SPX90_DSPAudioProcessorEditor::resized()
     triggerButton.setBounds     (scaleRect(rightPanelX + btnW + 5, btnY, btnW, btnH));
     bypassButton.setBounds      (scaleRect(rightPanelX + (btnW + 5) * 2, btnY, btnW, btnH));
     bit12Button.setBounds       (scaleRect(rightPanelX, 134, btnW, 36));
+    monoSumButton.setBounds     (scaleRect(rightPanelX + btnW + 5, 134, btnW, 36));
 
     int centerStartX = 298;
     int spacing = 98;

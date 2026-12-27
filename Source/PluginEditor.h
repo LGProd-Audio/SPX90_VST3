@@ -87,6 +87,7 @@ private:
     SPX90PushButton triggerButton     { "TRIGGER", juce::Colour(0xfff1c40f) };
     SPX90PushButton bypassButton      { "BYPASS",  juce::Colour(0xffe74c3c) };
     SPX90PushButton bit12Button       { "12-BIT",  juce::Colour(0xffe67e22) };
+    SPX90PushButton monoSumButton     { "MONO IN", juce::Colour(0xff3498db) };
 
     // Vumetres Input et Output
     SPX90LedMeter inputMeter  { "INPUT LEVEL" };
@@ -109,6 +110,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> presetAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bit12Attachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoSumAttachment;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SPX90_DSPAudioProcessorEditor)
 };

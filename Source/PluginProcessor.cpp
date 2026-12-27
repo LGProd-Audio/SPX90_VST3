@@ -87,6 +87,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SPX90_DSPAudioProcessor::cre
 
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         "VINTAGE_12BIT", "12-Bit Mode", true));
+        params.push_back(std::make_unique<juce::AudioParameterBool>("MONO_SUM", "Mono-Sum Input", true));
 
     juce::StringArray presetNames;
     for (const auto& p : getPresets())
@@ -409,6 +410,7 @@ void SPX90_DSPAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     const float balance   = *apvts.getRawParameterValue ("BALANCE");
     const bool isBypassed = *apvts.getRawParameterValue ("BYPASS") > 0.5f;
     const bool is12BitOn = *apvts.getRawParameterValue ("VINTAGE_12BIT") > 0.5f;
+    bool isMonoSumOn = (*apvts.getRawParameterValue("MONO_SUM") > 0.5f);
     const int presetIdx   = static_cast<int>(*apvts.getRawParameterValue ("PRESET"));
 
     // Nettoyage automatique des tampons DSP lors d'un changement de preset
