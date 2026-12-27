@@ -57,6 +57,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent& event) override;
+    void mouseWheelMove (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
 
 private:
     void timerCallback() override;
@@ -88,6 +89,7 @@ private:
     SPX90PushButton bypassButton      { "BYPASS",  juce::Colour(0xffe74c3c) };
     SPX90PushButton bit12Button       { "12-BIT",  juce::Colour(0xffe67e22) };
     SPX90PushButton monoSumButton     { "MONO IN", juce::Colour(0xff3498db) };
+    SPX90PushButton storeButton       { "STORE",   juce::Colour(0xffe74c3c) };
 
     // Vumetres Input et Output
     SPX90LedMeter inputMeter  { "INPUT LEVEL" };
@@ -100,6 +102,9 @@ private:
     int selectedParamPage = 0; // 0 = PARAM 1, 1 = PARAM 2, 2 = BALANCE, 3 = 12-BIT
     bool isAboutScrolling = false;
     int aboutScrollTick = 0;
+    bool isStoreArmed = false;
+    int pendingStoreSlot = 30;
+    void refreshPresetComboBox();
 
     // Attachments APVTS
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputGainAttachment;

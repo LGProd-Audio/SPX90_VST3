@@ -163,9 +163,9 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     setupKnob(param2Knob,     param2Label, "PARAM 2");
     setupKnob(balanceKnob,    balanceLabel,"BALANCE");
 
-    const auto& presets = SPX90_DSPAudioProcessor::getPresets();
-    for (int i = 0; i < (int)presets.size(); ++i)
-        presetSelector.addItem(presets[i].name, i + 1);
+    for (auto* k : { &inputGainKnob, &outputGainKnob, &param1Knob, &param2Knob, &balanceKnob })
+        k->setDoubleClickReturnValue (true, 0.5);
+    refreshPresetComboBox();
     addAndMakeVisible(presetSelector);
 
 
@@ -178,6 +178,35 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
 
     monoSumButton.setClickingTogglesState(true);
     addAndMakeVisible(monoSumButton);
+
+    storeButton.setClickingTogglesState (false);
+    storeButton.onClick = [this]()
+    {
+        isAboutScrolling = false;
+        if (! isStoreArmed)
+        {
+            isStoreArmed = true;
+            storeButton.setToggleState (true, juce::dontSendNotification);
+            pendingStoreSlot = audioProcessor.getNextAvailableUserSlot();
+            lcdLine2 = "STORE -> MEM " + juce::String (pendingStoreSlot + 1) + " ?";
+            lcdTimeoutCounter = 150;
+            repaint();
+        }
+        else
+        {
+            audioProcessor.storeCurrentToUserSlot (pendingStoreSlot);
+            isStoreArmed = false;
+            storeButton.setToggleState (false, juce::dontSendNotification);
+            refreshPresetComboBox();
+            if (auto* p = audioProcessor.apvts.getParameter ("PRESET"))
+                p->setValueNotifyingHost (p->convertTo0to1 ((float) pendingStoreSlot));
+            lcdLine1 = audioProcessor.getPresetDisplayName (pendingStoreSlot);
+            lcdLine2 = "STORED IN MEM " + juce::String (pendingStoreSlot + 1) + "!";
+            lcdTimeoutCounter = 75;
+            repaint();
+        }
+    };
+    addAndMakeVisible (storeButton);
 
     paramSelectButton.setClickingTogglesState(false);
     paramSelectButton.onClick = [this]()
@@ -268,7 +297,8 @@ SPX90_DSPAudioProcessorEditor::~SPX90_DSPAudioProcessorEditor()
 
 void SPX90_DSPAudioProcessorEditor::updateKnobLabelsForPreset()
 {
-    int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
+    int rawIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
+    int presetIdx = (rawIdx < 30) ? rawIdx : audioProcessor.userPresets[(size_t) juce::jlimit(0, 68, rawIdx - 30)].basePresetIndex;
     const auto& presets = SPX90_DSPAudioProcessor::getPresets();
     PresetCategory cat = presets[juce::jlimit(0, (int)presets.size() - 1, presetIdx)].category;
 
@@ -343,23 +373,34 @@ void SPX90_DSPAudioProcessorEditor::updateKnobLabelsForPreset()
 void SPX90_DSPAudioProcessorEditor::parameterChanged (const juce::String& parameterID, float newValue)
 {
     isAboutScrolling = false;
-    int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
-    const auto& presets = SPX90_DSPAudioProcessor::getPresets();
-    const auto& currentPreset = presets[juce::jlimit(0, (int)presets.size() - 1, presetIdx)];
-
-    lcdLine1 = currentPreset.name;
+    int rawIdx = juce::jlimit(0, 98, static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET")));
+    lcdLine1 = audioProcessor.getPresetDisplayName(rawIdx);
 
     if (parameterID == "PRESET")
     {
-        if (auto* p1 = audioProcessor.apvts.getParameter("PARAM_1"))
-            p1->setValueNotifyingHost(currentPreset.defaultParam1);
-        if (auto* p2 = audioProcessor.apvts.getParameter("PARAM_2"))
-            p2->setValueNotifyingHost(currentPreset.defaultParam2);
-        if (auto* bal = audioProcessor.apvts.getParameter("BALANCE"))
-            bal->setValueNotifyingHost(currentPreset.defaultBalance);
-
+        if (isStoreArmed && rawIdx >= 30)
+        {
+            pendingStoreSlot = rawIdx;
+            lcdLine2 = "STORE -> MEM " + juce::String(pendingStoreSlot + 1) + " ?";
+            lcdTimeoutCounter = 150;
+            repaint();
+            return;
+        }
+        if (rawIdx < 30)
+        {
+            const auto& presets = SPX90_DSPAudioProcessor::getPresets();
+            const auto& currentPreset = presets[rawIdx];
+            if (auto* p1 = audioProcessor.apvts.getParameter("PARAM_1"))   p1->setValueNotifyingHost(currentPreset.defaultParam1);
+            if (auto* p2 = audioProcessor.apvts.getParameter("PARAM_2"))   p2->setValueNotifyingHost(currentPreset.defaultParam2);
+            if (auto* bal = audioProcessor.apvts.getParameter("BALANCE"))  bal->setValueNotifyingHost(currentPreset.defaultBalance);
+            lcdLine2 = "PROGRAM RECALLED";
+        }
+        else
+        {
+            bool loaded = audioProcessor.loadUserSlot(rawIdx);
+            lcdLine2 = loaded ? "USER MEM RECALLED" : "EMPTY USER SLOT";
+        }
         updateKnobLabelsForPreset();
-        lcdLine2 = "PROGRAM RECALLED";
     }
     else
     {
@@ -376,11 +417,8 @@ void SPX90_DSPAudioProcessorEditor::parameterChanged (const juce::String& parame
 
 void SPX90_DSPAudioProcessorEditor::updateLCDDisplay()
 {
-    int presetIdx = static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET"));
-    const auto& presets = SPX90_DSPAudioProcessor::getPresets();
-    const auto& currentPreset = presets[juce::jlimit(0, (int)presets.size() - 1, presetIdx)];
-
-    lcdLine1 = currentPreset.name;
+    int rawIdx = juce::jlimit(0, 98, static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET")));
+    lcdLine1 = audioProcessor.getPresetDisplayName(rawIdx);
 
     if (*audioProcessor.apvts.getRawParameterValue("BYPASS") > 0.5f)
         lcdLine2 = "BYPASS: ON (DIRECT)";
@@ -395,7 +433,7 @@ void SPX90_DSPAudioProcessorEditor::timerCallback()
 
     if (isAboutScrolling)
     {
-        const juce::String fullBanner = "                    *** SPX90_DSP v3.2.0 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
+        const juce::String fullBanner = "                    *** SPX90_DSP v3.3.0 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
         const int windowWidth = 22;
         int charOffset = aboutScrollTick / 3; // Vitesse fluide (~10 caracteres/sec a 30 Hz)
 
@@ -418,6 +456,7 @@ void SPX90_DSPAudioProcessorEditor::timerCallback()
         lcdTimeoutCounter--;
         if (lcdTimeoutCounter == 0)
         {
+            if (isStoreArmed) { isStoreArmed = false; storeButton.setToggleState(false, juce::dontSendNotification); }
             updateLCDDisplay();
             repaint();
         }
@@ -436,6 +475,30 @@ void SPX90_DSPAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
         aboutScrollTick = 0;
         lcdTimeoutCounter = 0;
         repaint();
+    }
+}
+
+void SPX90_DSPAudioProcessorEditor::refreshPresetComboBox()
+{
+    int currentId = presetSelector.getSelectedId();
+    presetSelector.clear (juce::dontSendNotification);
+    for (int i = 0; i < 99; ++i)
+        presetSelector.addItem (audioProcessor.getPresetDisplayName (i), i + 1);
+    if (currentId >= 1 && currentId <= 99)
+        presetSelector.setSelectedId (currentId, juce::dontSendNotification);
+}
+
+void SPX90_DSPAudioProcessorEditor::mouseWheelMove (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
+{
+    float uiScale = juce::jmin ((float) getWidth() / 920.0f, (float) getHeight() / 220.0f);
+    auto pos = event.position / uiScale;
+    if (juce::Rectangle<float> (290.0f, 18.0f, 300.0f, 76.0f).contains (pos) && std::abs (wheel.deltaY) > 0.01f)
+    {
+        int cur = static_cast<int> (*audioProcessor.apvts.getRawParameterValue ("PRESET"));
+        int next = juce::jlimit (0, 98, cur + (wheel.deltaY < 0.0f ? 1 : -1));
+        if (next != cur)
+            if (auto* p = audioProcessor.apvts.getParameter ("PRESET"))
+                p->setValueNotifyingHost (p->convertTo0to1 ((float) next));
     }
 }
 
@@ -618,6 +681,7 @@ void SPX90_DSPAudioProcessorEditor::resized()
     bypassButton.setBounds      (scaleRect(rightPanelX + (btnW + 5) * 2, btnY, btnW, btnH));
     bit12Button.setBounds       (scaleRect(rightPanelX, 134, btnW, 36));
     monoSumButton.setBounds     (scaleRect(rightPanelX + btnW + 5, 134, btnW, 36));
+    storeButton.setBounds       (scaleRect(rightPanelX + (btnW + 5) * 2, 134, btnW, 36));
 
     int centerStartX = 298;
     int spacing = 98;

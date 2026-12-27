@@ -3,7 +3,7 @@
 </p>
 
 
-# SPX90_DSP (v3.2.0) — Émulation VST3 / AU / Standalone du Yamaha SPX90
+# SPX90_DSP (v3.3.0) — Émulation VST3 / AU / Standalone du Yamaha SPX90
 
 
 
@@ -15,29 +15,28 @@ Plugin audio multi-effets développé en C++ avec le framework **JUCE**, reprodu
 ## Téléchargement (macOS & Windows)
 
 Téléchargez directement les installateurs prêts à l'emploi (VST3, Audio Unit et Standalone) depuis la page officielle des versions :
-* **[Télécharger SPX90_DSP v3.2.0 (macOS .pkg & Windows .zip)](https://github.com/LGProd-Audio/SPX90_VST3/releases/latest)**
+* **[Télécharger SPX90_DSP v3.3.0 (macOS .pkg & Windows .zip)](https://github.com/LGProd-Audio/SPX90_VST3/releases/latest)**
 
 ---
 
-## Nouveautés de la version 3.2.0 (Émulation Bit-Exact YM3804 & Circuits)
+## Nouveautés de la version 3.3.0 (Mémoires Utilisateur 31–99, STORE & MIDI Program Change)
 
-* **Émulation Bit-Exact du cœur numérique Yamaha `YM3804`** :
-  * **Grille d'horloge matérielle native `31,25 kHz` (`32 µs`) & DRAM `16 384` mots (`2 × 64 Kbits`)** : Quantification des lignes de retard et des prises *Early Reflections* sur les longueurs premières exactes du processeur d'origine (`1087` à `3251` échantillons FDN, `71/169/279` échantillons pour *17 Symphonic*).
-  * **ALU 16-bit en complément à deux (`ym3804DramWrite`)** : Saturation franche et troncature déterministe à chaque écriture dans la mémoire DRAM de rétroaction, reproduisant l'extinction granulée et le grain harmonique authentique du rack de 1985.
-* **Modélisation Physique des Circuits Analogiques (v3.0.0+)** : Préamplis `NJM4558` / `M5218L`, couplage capacitif AC (`11,5 Hz`), pré-accentuation / désaccentuation `50 µs`, filtres Butterworth 5e ordre ZDF (`12,5 kHz`) et convertisseur R-2R `PCM53` 12 bits.
+* **Banque de 69 mémoires utilisateur (`31` à `99`) + touche `STORE` (LED Rouge)** : Enregistrement persistant sur disque (`UserPresets.xml`) par double appui sur `STORE`, fidèle au fonctionnement du rack Yamaha SPX90.
+* **Pilotage MIDI *Program Change* (`01–99`)** : Rappel instantané des programmes d'usine et des mémoires utilisateur depuis un pédalier MIDI ou une piste séquenceur.
+* **Ergonomie rapide & Topologie Hardware** : Double-clic de réinitialisation sur les potentiomètres, défilement des presets à la molette sur l'écran LCD, touche `MONO IN` (LED Bleue) et modélisation complète des circuits (`YM3804` + filtres ZDF + DAC R-2R `PCM53`).
 
 
 ## 1. Architecture des fichiers
 
 ```text
 SPX90_VST3/
-├── CMakeLists.txt           # Configuration CMake (VST3, AU, Standalone, MIDI Input, v3.2.0)
+├── CMakeLists.txt           # Configuration CMake (VST3, AU, Standalone, MIDI Input, v3.3.0)
 ├── Assets/
 │   └── SPX90_Icon_1024.png  # Icône haute résolution de l'application Standalone
 ├── JUCE/                    # Framework JUCE
 ├── build.sh                 # Script de compilation rapide macOS
 ├── build_pkg.sh             # Script de génération d'installateur universel macOS (.pkg)
-├── README.md                # Documentation technique complète (v3.2.0)
+├── README.md                # Documentation technique complète (v3.3.0)
 └── Source/
     ├── PluginProcessor.h    # Processeur audio, APVTS, FDN 8 lignes + All-Pass, Horloge 31.25 kHz & Sampler
     ├── PluginProcessor.cpp  # Moteurs DSP des 30 presets, MIDI, lissage temps réel et sérialisation XML
@@ -116,14 +115,14 @@ cd ~/SPX90_VST3
 cd ~/SPX90_VST3
 ./build_pkg.sh
 ```
-* Artefact produit : `SPX90_DSP_v3.2.0_macOS.pkg`
+* Artefact produit : `SPX90_DSP_v3.3.0_macOS.pkg`
 * Destinations d'installation (sélectionnables via le bouton *Personnaliser* de l'installateur) :
   * `/Library/Audio/Plug-Ins/VST3/SPX90_DSP.vst3`
   * `/Library/Audio/Plug-Ins/Components/SPX90_DSP.component`
   * `/Applications/SPX90_DSP.app` (Application autonome avec icône personnalisée)
 * **Contournement Gatekeeper (si non signé)** :
   ```bash
-  xattr -cr SPX90_DSP_v3.2.0_macOS.pkg
+  xattr -cr SPX90_DSP_v3.3.0_macOS.pkg
   ```
 
 ### Compilation Windows (x64)
@@ -143,16 +142,16 @@ Ce projet est distribué gratuitement sous licence libre **GNU General Public Li
 
 ## English Documentation
 
-# SPX90_DSP (v3.2.0) — VST3 / AU / Standalone Emulation of the Yamaha SPX90
+# SPX90_DSP (v3.3.0) — VST3 / AU / Standalone Emulation of the Yamaha SPX90
 
 Multi-effects audio plugin built in C++ with the **JUCE** framework, faithfully replicating the DSP architecture, all 30 factory presets, and the 19" rack ergonomics of the **Yamaha SPX90 Digital Sound Processor (1985)**.
 
 ### Download (macOS & Windows)
 Download ready-to-use installers (VST3, Audio Unit, and Standalone) directly from the [GitHub Releases page](https://github.com "SPX90_DSP Releases"):
-* **macOS (Apple Silicon & Intel)**: `SPX90_DSP_v3.2.0_macOS.pkg` *(run `xattr -cr SPX90_DSP_v3.2.0_macOS.pkg` in Terminal if Gatekeeper blocks the unsigned package)*.
-* **Windows (64-bit)**: `SPX90_DSP_v3.2.0_Windows_x64.zip` *(includes `SPX90_DSP.vst3`, `SPX90_DSP.exe`, and `Installer_VST3_Windows.bat`)*.
+* **macOS (Apple Silicon & Intel)**: `SPX90_DSP_v3.3.0_macOS.pkg` *(run `xattr -cr SPX90_DSP_v3.3.0_macOS.pkg` in Terminal if Gatekeeper blocks the unsigned package)*.
+* **Windows (64-bit)**: `SPX90_DSP_v3.3.0_Windows_x64.zip` *(includes `SPX90_DSP.vst3`, `SPX90_DSP.exe`, and `Installer_VST3_Windows.bat`)*.
 
-### What's New in v3.2.0 (Bit-Exact YM3804 & Circuit Modeling)
+### What's New in v3.3.0 (Bit-Exact YM3804 & Circuit Modeling)
 * **Bit-Exact Yamaha `YM3804` Digital Core**: Native `31.25 kHz` (`32 µs`) internal clock grid, `16,384`-word DRAM memory (`2 × 64 Kbits`), exact prime delay lengths (`1087`–`3251` FDN samples, `71/169/279` samples for *17 Symphonic*), and 16-bit two's complement saturation (`ym3804DramWrite`).
 * **Virtual Analog Circuit Modeling**: `NJM4558` / `M5218L` input preamps, AC capacitive coupling (`11.5 Hz`), `50 µs` pre-emphasis / de-emphasis stages, 5th-order Zero-Delay Feedback (`ZDF`) Butterworth filters (`12.5 kHz`), and 12-bit R-2R `PCM53` DAC conversion.
 

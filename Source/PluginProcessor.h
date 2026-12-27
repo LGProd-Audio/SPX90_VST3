@@ -83,6 +83,25 @@ public:
 
     // Liste des 30 presets d'usine SPX90 authentiques et formatage LCD
     static const std::vector<SPX90Preset>& getPresets();
+
+    // Gestion des memoires utilisateur 31..99 (v3.3.0)
+    struct UserPresetSlot {
+        bool isUsed = false;
+        int basePresetIndex = 0;
+        float param1 = 0.5f;
+        float param2 = 0.5f;
+        float balance = 0.5f;
+        bool vintage12Bit = true;
+        bool monoSum = true;
+    };
+    void storeCurrentToUserSlot (int slotIndex0Based); // slot 30..98 (affiche 31..99)
+    bool loadUserSlot (int slotIndex0Based);
+    juce::String getPresetDisplayName (int index0Based) const;
+    int getNextAvailableUserSlot() const;
+    std::array<UserPresetSlot, 69> userPresets;
+    void saveUserPresetsToDisk() const;
+    void loadUserPresetsFromDisk();
+
     juce::String formatParameterForLCD(const juce::String& paramID, float value) const;
     juce::String getActiveParamPageSummary(int pageIndex) const;
 

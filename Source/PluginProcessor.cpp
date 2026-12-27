@@ -274,6 +274,7 @@ void SPX90_DSPAudioProcessor::changeProgramName (int, const juce::String&) {}
 
 void SPX90_DSPAudioProcessor::resetFdnReverb()
 {
+    loadUserPresetsFromDisk();
     for (int i = 0; i < fdnNumLines; ++i)
     {
         std::fill(fdnBuffers[i].begin(), fdnBuffers[i].end(), 0.0f);
@@ -1334,4 +1335,129 @@ void SPX90_DSPAudioProcessor::setStateInformation (const void* data, int sizeInB
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new SPX90_DSPAudioProcessor();
+}
+
+// ==============================================================================
+// Memoires Utilisateur 31..99 (v3.3.0)
+// ==============================================================================
+juce::String SPX90_DSPAudioProcessor::getPresetDisplayName (int index0Based) const
+{
+    const auto& factory = getPresets();
+    if (index0Based >= 0 && index0Based < (int) factory.size())
+        return factory[(size_t) index0Based].name;
+
+    int uIdx = index0Based - 30;
+    if (uIdx >= 0 && uIdx < (int) userPresets.size())
+    {
+        juce::String numStr = juce::String (index0Based + 1).paddedLeft ('0', 2);
+        const auto& slot = userPresets[(size_t) uIdx];
+        if (slot.isUsed)
+        {
+            int bIdx = juce::jlimit (0, 29, slot.basePresetIndex);
+            juce::String baseShort = factory[(size_t) bIdx].name.substring (3).trim();
+            return numStr + " USER:" + baseShort.substring (0, 9);
+        }
+        return numStr + " [EMPTY USER]";
+    }
+    return "01 REV 1 HALL";
+}
+
+int SPX90_DSPAudioProcessor::getNextAvailableUserSlot() const
+{
+    int cur = static_cast<int> (*apvts.getRawParameterValue ("PRESET"));
+    if (cur >= 30 && cur <= 98)
+        return cur;
+    for (int i = 0; i < (int) userPresets.size(); ++i)
+        if (! userPresets[(size_t) i].isUsed)
+            return 30 + i;
+    return 30;
+}
+
+void SPX90_DSPAudioProcessor::storeCurrentToUserSlot (int slotIndex0Based)
+{
+    int uIdx = slotIndex0Based - 30;
+    if (uIdx < 0 || uIdx >= (int) userPresets.size())
+        return;
+
+    int cur = juce::jlimit (0, 98, static_cast<int> (*apvts.getRawParameterValue ("PRESET")));
+    int baseIdx = (cur < 30) ? cur : userPresets[(size_t) (cur - 30)].basePresetIndex;
+
+    auto& slot = userPresets[(size_t) uIdx];
+    slot.isUsed          = true;
+    slot.basePresetIndex = baseIdx;
+    slot.param1          = *apvts.getRawParameterValue ("PARAM_1");
+    slot.param2          = *apvts.getRawParameterValue ("PARAM_2");
+    slot.balance         = *apvts.getRawParameterValue ("BALANCE");
+    slot.vintage12Bit    = (*apvts.getRawParameterValue ("VINTAGE_12BIT") > 0.5f);
+    slot.monoSum         = (*apvts.getRawParameterValue ("MONO_SUM") > 0.5f);
+
+    saveUserPresetsToDisk();
+}
+
+bool SPX90_DSPAudioProcessor::loadUserSlot (int slotIndex0Based)
+{
+    int uIdx = slotIndex0Based - 30;
+    if (uIdx < 0 || uIdx >= (int) userPresets.size())
+        return false;
+
+    const auto& slot = userPresets[(size_t) uIdx];
+    if (! slot.isUsed)
+        return false;
+
+    if (auto* p1 = apvts.getParameter ("PARAM_1"))       p1->setValueNotifyingHost (slot.param1);
+    if (auto* p2 = apvts.getParameter ("PARAM_2"))       p2->setValueNotifyingHost (slot.param2);
+    if (auto* b  = apvts.getParameter ("BALANCE"))       b->setValueNotifyingHost (slot.balance);
+    if (auto* v  = apvts.getParameter ("VINTAGE_12BIT")) v->setValueNotifyingHost (slot.vintage12Bit ? 1.0f : 0.0f);
+    if (auto* m  = apvts.getParameter ("MONO_SUM"))      m->setValueNotifyingHost (slot.monoSum ? 1.0f : 0.0f);
+    return true;
+}
+
+void SPX90_DSPAudioProcessor::saveUserPresetsToDisk() const
+{
+    auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("SPX90_DSP");
+    dir.createDirectory();
+    auto file = dir.getChildFile ("UserPresets.xml");
+
+    juce::XmlElement root ("SPX90_USER_PRESETS");
+    for (int i = 0; i < (int) userPresets.size(); ++i)
+    {
+        const auto& s = userPresets[(size_t) i];
+        if (! s.isUsed) continue;
+        auto* el = root.createNewChildElement ("SLOT");
+        el->setAttribute ("index", i);
+        el->setAttribute ("base", s.basePresetIndex);
+        el->setAttribute ("p1", (double) s.param1);
+        el->setAttribute ("p2", (double) s.param2);
+        el->setAttribute ("bal", (double) s.balance);
+        el->setAttribute ("v12", s.vintage12Bit ? 1 : 0);
+        el->setAttribute ("mono", s.monoSum ? 1 : 0);
+    }
+    root.writeTo (file);
+}
+
+void SPX90_DSPAudioProcessor::loadUserPresetsFromDisk()
+{
+    auto file = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                    .getChildFile ("SPX90_DSP")
+                    .getChildFile ("UserPresets.xml");
+    if (! file.existsAsFile()) return;
+
+    if (auto xml = juce::XmlDocument::parse (file))
+    {
+        for (auto* el : xml->getChildIterator())
+        {
+            int idx = el->getIntAttribute ("index", -1);
+            if (idx >= 0 && idx < (int) userPresets.size())
+            {
+                auto& s = userPresets[(size_t) idx];
+                s.isUsed          = true;
+                s.basePresetIndex = juce::jlimit (0, 29, el->getIntAttribute ("base", 0));
+                s.param1          = (float) el->getDoubleAttribute ("p1", 0.5);
+                s.param2          = (float) el->getDoubleAttribute ("p2", 0.5);
+                s.balance         = (float) el->getDoubleAttribute ("bal", 0.5);
+                s.vintage12Bit    = (el->getIntAttribute ("v12", 1) != 0);
+                s.monoSum         = (el->getIntAttribute ("mono", 1) != 0);
+            }
+        }
+    }
 }
