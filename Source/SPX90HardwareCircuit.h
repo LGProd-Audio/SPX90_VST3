@@ -6,38 +6,32 @@
 #include <array>
 
 // ==============================================================================
-// Modelisation Bit-Exact du materiel Yamaha SPX90 (1985) - v3.1.0
-// Horloge native : 31.25 kHz (periode 32 us) | DRAM : 16384 mots (2x64 Kbits)
-// Etages : NJM4558/M5218L ZDF + Pre/De-Emphasis + LF398 + PCM53 R-2R + YM3804 ALU
+// Modelisation 100% Hardware du Yamaha SPX90 (1985) - v3.2.0
+// Horloge native : 31.25 kHz (32 us) | DRAM : 16384 mots (2x64 Kbits)
+// Topologie : Mono-Sum ADC + Tolerances L/R (+/-1.5%) + Multiplieurs 12-bit YM3804
 // ==============================================================================
 
 namespace SPX90HardwareSpecs
 {
     static constexpr double kNativeSampleRate = 31250.0;
-    static constexpr int    kMaxDramSamples   = 16384; // 524.288 ms stereo / 1048.576 ms mono a 31.25 kHz
+    static constexpr int    kMaxDramSamples   = 16384;
 
-    // Longueurs de lignes de retard premieres exactes (en echantillons a 31.25 kHz)
     static constexpr std::array<int, 8> kFdnDelayLengths31k = {
         1087, 1283, 1511, 1777, 2081, 2417, 2803, 3251
     };
 
-    // Diffuseurs All-Pass en serie (en echantillons a 31.25 kHz)
     static constexpr std::array<int, 4> kAllPassLengths31k = {
         113, 157, 223, 311
     };
 
-    // Prises Early Reflections exactes (en echantillons a 31.25 kHz)
     static constexpr std::array<int, 8> kEarlyRefTaps31k = {
         197, 313, 467, 641, 853, 1103, 1399, 1741
     };
 
-    // Retards fixes du programme 17 SYMPHONIC (en echantillons a 31.25 kHz : 2.27, 5.41, 8.93 ms)
     static constexpr std::array<int, 3> kSymphonicDelays31k = {
         71, 169, 279
     };
 
-    // Convertit un nombre d'echantillons natifs (31.25 kHz) vers la frequence hote
-    // en quantifiant strictement sur la grille d'horloge materielle de 32 us
     inline int quantizeDelaySamplesToHardwareClock (double hostSampleRate, double desiredDelaySeconds, int maxSamplesLimit)
     {
         double hwSamples = std::round (desiredDelaySeconds * kNativeSampleRate);
@@ -123,14 +117,20 @@ private:
 class SPX90ChannelCircuit
 {
 public:
-    void prepare (double sampleRate)
+    // channelIndex : 0 = Gauche (12.41 kHz / 3.15 kHz), 1 = Droite (12.59 kHz / 3.215 kHz)
+    void prepare (double sampleRate, int channelIndex = 0)
     {
         fs = juce::jmax (8000.0, sampleRate);
-        acCouplingIn.prepare (fs, 11.5);
-        preEmphasisLP.prepare (fs, 3183.0);
-        deEmphasisLP.prepare (fs, 3183.0);
-        antiAliasFilter.prepare (fs, 12500.0);
-        reconstructFilter.prepare (fs, 12500.0);
+        const double cutoffFilterHz = (channelIndex == 0) ? 12410.0 : 12590.0;
+        const double emphCutoffHz   = (channelIndex == 0) ? 3150.0  : 3215.0;
+        const double acCutoffHz     = (channelIndex == 0) ? 11.3    : 11.7;
+
+        acCouplingIn.prepare (fs, acCutoffHz);
+        preEmphasisLP.prepare (fs, emphCutoffHz);
+        deEmphasisLP.prepare (fs, emphCutoffHz);
+        antiAliasFilter.prepare (fs, cutoffFilterHz);
+        reconstructFilter.prepare (fs, cutoffFilterHz);
+        lfsrState = (channelIndex == 0) ? 0x5A3C9u : 0x9E377u;
         reset();
     }
 
@@ -143,7 +143,6 @@ public:
         reconstructFilter.reset();
         shPhase = 0.0;
         heldSample = 0.0f;
-        lfsrState = 0x5A3C9u;
     }
 
     inline float processAnalogInputStage (float x, bool vintageMode)
@@ -204,6 +203,12 @@ public:
         return static_cast<float> (out);
     }
 
+    // Quantification 12-bit des coefficients multiplicateurs de la puce YM3804
+    static inline float ym3804QuantizeCoeff12Bit (float coeff)
+    {
+        return std::trunc (coeff * 2048.0f) / 2048.0f;
+    }
+
     // ALU Yamaha YM3804 : Saturation franche en complement a 2 + Troncature DRAM 16-bit
     static inline float ym3804DramWrite (float x)
     {
@@ -211,7 +216,6 @@ public:
         return std::trunc (clamped * 32768.0f) / 32768.0f;
     }
 
-    // Generateur LFO triangulaire numerique 16-bit du YM3804 (phase normalisee [0..1[ -> [-1..+1])
     static inline float ym3804TriangleLFO (float phase01)
     {
         float p = phase01 - std::floor (phase01);

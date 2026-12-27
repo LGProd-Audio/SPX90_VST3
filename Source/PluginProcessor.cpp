@@ -314,8 +314,8 @@ void SPX90_DSPAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     }
     resetFdnReverb();
 
-    hwCircuitL.prepare (sampleRate);
-    hwCircuitR.prepare (sampleRate);
+    hwCircuitL.prepare (sampleRate, 0);
+    hwCircuitR.prepare (sampleRate, 1);
     dryBuffer.setSize (2, samplesPerBlock + 64);
     dryBuffer.clear();
 
