@@ -1,7 +1,7 @@
 ![Interface graphique SPX90_DSP](Assets/screenshot.png)
 
 <p align="center">
-  <img src="Resources/screenshot.png" alt="Interface graphique MicroVerb II" width="760">
+  <img src="Resources/screenshot.png" alt="Interface graphique SPX90_DSP" width="760">
 </p>
 
 
