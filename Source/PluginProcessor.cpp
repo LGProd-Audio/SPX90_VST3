@@ -41,7 +41,7 @@ const std::vector<SPX90Preset>& SPX90_DSPAudioProcessor::getPresets()
         { "14 STEREO FLANGE",  PresetCategory::StereoFlange, 0.080f, 0.720f, 0.50f },
         { "15 TREMOLO",        PresetCategory::Tremolo,      0.420f, 0.850f, 0.50f },
         { "16 PHASER",         PresetCategory::Phaser,       0.110f, 0.780f, 0.50f },
-        { "17 SYMPHONIC",      PresetCategory::Symphonic,    0.035f, 0.700f, 0.50f },
+        { "17 SYMPHONIC",      PresetCategory::Symphonic,    0.035f, 0.700f, 1.00f },
         { "18 PITCH CHANGE A", PresetCategory::PitchChange,  0.504f, 0.080f, 0.50f },
         { "19 PITCH CHANGE B", PresetCategory::PitchChange,  0.496f, 0.120f, 0.50f },
         { "20 PITCH CHANGE C", PresetCategory::PitchChange,  0.508f, 0.040f, 0.50f },
@@ -889,38 +889,57 @@ void SPX90_DSPAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     }
     else if (cat == PresetCategory::Symphonic)
     {
+        // Architecture Bit-Exact Yamaha SPX90 Program 17 SYMPHONIC (YM3804 @ 31.25 kHz)
+        // 1 entree mono DRAM -> 3 prises fixes (71, 169, 279 ech. a 31.25 kHz) -> L / R / Centre
         float modHz = 0.10f + p1 * 19.90f;
-        float depthSamples = static_cast<float>(((0.4f + p2 * 5.2f) / 1000.0) * currentSampleRate);
-        const float baseDelaysMs[3] = { 2.2f, 5.4f, 8.9f };
-        float baseDelaysSamples[3];
-        for (int v = 0; v < 3; ++v) baseDelaysSamples[v] = static_cast<float>((baseDelaysMs[v] / 1000.0) * currentSampleRate);
+        if (p1 >= 0.90f)
+        {
+            double beats = getSyncedStepBeats (p1);
+            modHz = static_cast<float> ((hostBpmAtomic.load() / 60.0) / beats);
+        }
 
-        float phaseInc = static_cast<float>(modHz / currentSampleRate);
-        auto triangleLFO = [](float ph) -> float { ph -= std::floor(ph); return 1.0f - 4.0f * std::abs(ph - 0.5f); };
-        if (lfoPhase >= 1.0f) lfoPhase -= std::floor(lfoPhase);
+        float depthSamples = static_cast<float> (((0.35f + p2 * 4.45f) / 1000.0) * currentSampleRate);
+
+        float baseDelaysSamples[3];
+        for (int v = 0; v < 3; ++v)
+            baseDelaysSamples[v] = static_cast<float> (SPX90HardwareSpecs::scaleNativeSamples (
+                currentSampleRate, SPX90HardwareSpecs::kSymphonicDelays31k[(size_t) v], delayBufLen));
+
+        float phaseInc = static_cast<float> (modHz / currentSampleRate);
+        if (lfoPhase >= 1.0f) lfoPhase -= std::floor (lfoPhase);
+
+        float* dlyPtr0 = delayBuffer.getWritePointer (0);
 
         for (int i = 0; i < numSamples; ++i)
         {
             lfoPhase += phaseInc;
             if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
-            float tri[3] = { triangleLFO(lfoPhase), triangleLFO(lfoPhase + 0.3333333f), triangleLFO(lfoPhase + 0.6666667f) };
+
+            // 3 LFO triangulaires numeriques 16-bit dephases a 0 deg, 120 deg et 240 deg
+            float t0 = SPX90ChannelCircuit::ym3804TriangleLFO (lfoPhase) * 0.5f + 0.5f;
+            float t1 = SPX90ChannelCircuit::ym3804TriangleLFO (lfoPhase + 0.33333334f) * 0.5f + 0.5f;
+            float t2 = SPX90ChannelCircuit::ym3804TriangleLFO (lfoPhase + 0.66666667f) * 0.5f + 0.5f;
 
             float monoIn = (totalNumOutputChannels > 1)
-                         ? 0.5f * (buffer.getSample(0, i) + buffer.getSample(1, i))
-                         : buffer.getSample(0, i);
+                         ? 0.5f * (buffer.getSample (0, i) + buffer.getSample (1, i))
+                         : buffer.getSample (0, i);
 
-            for (int ch = 0; ch < totalNumOutputChannels; ++ch)
-            {
-                float* chPtr = buffer.getWritePointer(ch);
-                float* dlyPtr = delayBuffer.getWritePointer(ch);
-                float sign = (ch == 0) ? 1.0f : -1.0f;
-                float v0 = readHermite(dlyPtr, static_cast<float>(delayWritePosition) - (baseDelaysSamples[0] + (tri[0] * sign * 0.5f + 0.5f) * depthSamples));
-                float v1 = readHermite(dlyPtr, static_cast<float>(delayWritePosition) - (baseDelaysSamples[1] + (tri[1] * sign * 0.5f + 0.5f) * depthSamples));
-                float v2 = readHermite(dlyPtr, static_cast<float>(delayWritePosition) - (baseDelaysSamples[2] + (tri[2] * sign * 0.5f + 0.5f) * depthSamples));
-                float wetSample = v0 * 0.35f + v1 * 0.42f + v2 * 0.35f;
-                dlyPtr[delayWritePosition] = monoIn + wetSample * 0.14f;
-                chPtr[i] = wetSample;
-            }
+            // Ecriture DRAM 16-bit YM3804 sans feedback interne
+            dlyPtr0[delayWritePosition] = is12BitOn
+                ? SPX90ChannelCircuit::ym3804DramWrite (monoIn)
+                : monoIn;
+
+            float vLeft   = readHermite (dlyPtr0, static_cast<float> (delayWritePosition) - (baseDelaysSamples[0] + t0 * depthSamples));
+            float vRight  = readHermite (dlyPtr0, static_cast<float> (delayWritePosition) - (baseDelaysSamples[1] + t1 * depthSamples));
+            float vCenter = readHermite (dlyPtr0, static_cast<float> (delayWritePosition) - (baseDelaysSamples[2] + t2 * depthSamples));
+
+            // Matrice de sortie Yamaha : Voix 1 -> Gauche, Voix 2 -> Droite, Voix 3 -> Centre (0.707 L+R)
+            const float centerGain = 0.70710678f;
+            const float outNorm    = 0.58f;
+            buffer.getWritePointer (0)[i] = (vLeft  + vCenter * centerGain) * outNorm;
+            if (totalNumOutputChannels > 1)
+                buffer.getWritePointer (1)[i] = (vRight + vCenter * centerGain) * outNorm;
+
             delayWritePosition = (delayWritePosition + 1) % delayBufLen;
         }
     }
