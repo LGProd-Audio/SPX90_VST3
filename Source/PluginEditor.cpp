@@ -166,6 +166,20 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     for (auto* k : { &inputGainKnob, &outputGainKnob, &param1Knob, &param2Knob, &balanceKnob })
         k->setDoubleClickReturnValue (true, 0.5);
     refreshPresetComboBox();
+    presetSelector.onChange = [this]()
+    {
+        int selId = presetSelector.getSelectedId();
+        if (selId >= 1 && selId <= 99)
+        {
+            int targetIdx = selId - 1;
+            int curIdx = juce::jlimit (0, 98, static_cast<int> (std::round (*audioProcessor.apvts.getRawParameterValue ("PRESET"))));
+            if (targetIdx != curIdx)
+            {
+                if (auto* p = audioProcessor.apvts.getParameter ("PRESET"))
+                    p->setValueNotifyingHost (p->convertTo0to1 (static_cast<float> (targetIdx)));
+            }
+        }
+    };
     addAndMakeVisible(presetSelector);
 
 
@@ -277,7 +291,6 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
     param1Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "PARAM_1", param1Knob);
     param2Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "PARAM_2", param2Knob);
     balanceAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "BALANCE", balanceKnob);
-    presetAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, "PRESET", presetSelector);
     bypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, "BYPASS", bypassButton);
     bit12Attachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, "VINTAGE_12BIT", bit12Button);
     monoSumAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(audioProcessor.apvts, "MONO_SUM", monoSumButton);
@@ -398,53 +411,67 @@ void SPX90_DSPAudioProcessorEditor::updateKnobLabelsForPreset()
 void SPX90_DSPAudioProcessorEditor::parameterChanged (const juce::String& parameterID, float newValue)
 {
     isAboutScrolling = false;
-    int rawIdx = juce::jlimit(0, 98, static_cast<int>(*audioProcessor.apvts.getRawParameterValue("PRESET")));
-    lcdLine1 = audioProcessor.getPresetDisplayName(rawIdx);
 
     if (parameterID == "PRESET")
     {
+        int rawIdx = juce::jlimit (0, 98, static_cast<int> (std::round (newValue)));
+
         if (isStoreArmed && rawIdx >= 30)
         {
             pendingStoreSlot = rawIdx;
-            lcdLine2 = "STORE -> MEM " + juce::String(pendingStoreSlot + 1) + " ?";
-            lcdTimeoutCounter = 150;
-            repaint();
+            juce::MessageManager::callAsync ([this, rawIdx]()
+            {
+                presetSelector.setSelectedId (rawIdx + 1, juce::dontSendNotification);
+                lastDisplayedPresetIdx = rawIdx;
+                lcdLine1 = audioProcessor.getPresetDisplayName (rawIdx);
+                lcdLine2 = "STORE -> MEM " + juce::String (pendingStoreSlot + 1) + " ?";
+                lcdTimeoutCounter = 150;
+                repaint();
+            });
             return;
         }
 
         juce::MessageManager::callAsync ([this, rawIdx]()
         {
+            presetSelector.setSelectedId (rawIdx + 1, juce::dontSendNotification);
+            lastDisplayedPresetIdx = rawIdx;
+
             if (rawIdx < 30)
             {
                 const auto& presets = SPX90_DSPAudioProcessor::getPresets();
                 const auto& currentPreset = presets[(size_t) rawIdx];
-                if (auto* p1 = audioProcessor.apvts.getParameter("PARAM_1"))   p1->setValueNotifyingHost(currentPreset.defaultParam1);
-                if (auto* p2 = audioProcessor.apvts.getParameter("PARAM_2"))   p2->setValueNotifyingHost(currentPreset.defaultParam2);
-                if (auto* bal = audioProcessor.apvts.getParameter("BALANCE"))  bal->setValueNotifyingHost(currentPreset.defaultBalance);
+                if (auto* p1  = audioProcessor.apvts.getParameter ("PARAM_1"))  p1->setValueNotifyingHost (currentPreset.defaultParam1);
+                if (auto* p2  = audioProcessor.apvts.getParameter ("PARAM_2"))  p2->setValueNotifyingHost (currentPreset.defaultParam2);
+                if (auto* bal = audioProcessor.apvts.getParameter ("BALANCE"))  bal->setValueNotifyingHost (currentPreset.defaultBalance);
                 lcdLine2 = "PROGRAM RECALLED";
             }
             else
             {
-                bool loaded = audioProcessor.loadUserSlot(rawIdx);
+                bool loaded = audioProcessor.loadUserSlot (rawIdx);
                 lcdLine2 = loaded ? "USER MEM RECALLED" : "EMPTY USER SLOT";
             }
-            lcdLine1 = audioProcessor.getPresetDisplayName(rawIdx);
+
+            lcdLine1 = audioProcessor.getPresetDisplayName (rawIdx);
             updateKnobLabelsForPreset();
             lcdTimeoutCounter = 75;
             repaint();
         });
+        return;
     }
-    else
+
+    juce::MessageManager::callAsync ([this, parameterID, newValue]()
     {
+        int rawIdx = juce::jlimit (0, 98, static_cast<int> (std::round (*audioProcessor.apvts.getRawParameterValue ("PRESET"))));
+        lcdLine1 = audioProcessor.getPresetDisplayName (rawIdx);
+
         if (parameterID == "PARAM_1") selectedParamPage = 0;
         else if (parameterID == "PARAM_2") selectedParamPage = 1;
         else if (parameterID == "BALANCE") selectedParamPage = 2;
 
-        lcdLine2 = audioProcessor.formatParameterForLCD(parameterID, newValue);
-    }
-
-    lcdTimeoutCounter = 75;
-    repaint();
+        lcdLine2 = audioProcessor.formatParameterForLCD (parameterID, newValue);
+        lcdTimeoutCounter = 75;
+        repaint();
+    });
 }
 
 void SPX90_DSPAudioProcessorEditor::updateLCDDisplay()
@@ -512,13 +539,12 @@ void SPX90_DSPAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
 
 void SPX90_DSPAudioProcessorEditor::refreshPresetComboBox()
 {
-    int rawIdx = juce::jlimit (0, 98, static_cast<int> (*audioProcessor.apvts.getRawParameterValue ("PRESET")));
-    presetAttachment.reset();
+    int rawIdx = juce::jlimit (0, 98, static_cast<int> (std::round (*audioProcessor.apvts.getRawParameterValue ("PRESET"))));
     presetSelector.clear (juce::dontSendNotification);
     for (int i = 0; i < 99; ++i)
         presetSelector.addItem (audioProcessor.getPresetDisplayName (i), i + 1);
     presetSelector.setSelectedId (rawIdx + 1, juce::dontSendNotification);
-    presetAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (audioProcessor.apvts, "PRESET", presetSelector);
+    lastDisplayedPresetIdx = rawIdx;
 }
 
 void SPX90_DSPAudioProcessorEditor::mouseWheelMove (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
@@ -527,7 +553,7 @@ void SPX90_DSPAudioProcessorEditor::mouseWheelMove (const juce::MouseEvent& even
     auto pos = event.position / uiScale;
     if (juce::Rectangle<float> (290.0f, 18.0f, 300.0f, 76.0f).contains (pos) && std::abs (wheel.deltaY) > 0.01f)
     {
-        int cur = static_cast<int> (*audioProcessor.apvts.getRawParameterValue ("PRESET"));
+        int cur = juce::jlimit (0, 98, static_cast<int> (std::round (*audioProcessor.apvts.getRawParameterValue ("PRESET"))));
         int next = juce::jlimit (0, 98, cur + (wheel.deltaY < 0.0f ? 1 : -1));
         if (next != cur)
             if (auto* p = audioProcessor.apvts.getParameter ("PRESET"))

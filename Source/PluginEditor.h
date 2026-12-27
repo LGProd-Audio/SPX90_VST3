@@ -104,6 +104,7 @@ private:
     int aboutScrollTick = 0;
     bool isStoreArmed = false;
     int pendingStoreSlot = 30;
+    int lastDisplayedPresetIdx = -1;
     void refreshPresetComboBox();
 
     // Attachments APVTS
@@ -112,7 +113,6 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> param1Attachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> param2Attachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> balanceAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> presetAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bit12Attachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoSumAttachment;
