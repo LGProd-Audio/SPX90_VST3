@@ -1,5 +1,25 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+
+static inline double getSyncedStepBeats (float param1Norm)
+{
+    // Zone 0.90..1.00 decoupee en 5 subdivisions musicales
+    if (param1Norm < 0.92f) return 1.0;        // 1/4 (Noire)
+    if (param1Norm < 0.94f) return 0.75;       // 1/8D (Croche pointee)
+    if (param1Norm < 0.96f) return 0.5;        // 1/8 (Croche)
+    if (param1Norm < 0.98f) return 1.0 / 3.0;  // 1/8T (Triolet de croche)
+    return 0.25;                               // 1/16 (Double-croche)
+}
+
+static inline juce::String getSyncedStepLabel (float param1Norm)
+{
+    if (param1Norm < 0.92f) return "SYNC 1/4";
+    if (param1Norm < 0.94f) return "SYNC 1/8D";
+    if (param1Norm < 0.96f) return "SYNC 1/8";
+    if (param1Norm < 0.98f) return "SYNC 1/8T";
+    return "SYNC 1/16";
+}
+
 #include <cmath>
 
 const std::vector<SPX90Preset>& SPX90_DSPAudioProcessor::getPresets()
@@ -397,6 +417,14 @@ bool SPX90_DSPAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts
 
 void SPX90_DSPAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
+    if (auto* ph = getPlayHead())
+    {
+        if (auto pos = ph->getPosition())
+            if (auto bpm = pos->getBpm())
+                if (*bpm > 20.0 && *bpm < 400.0)
+                    hostBpmAtomic.store (*bpm);
+    }
+
     juce::ScopedNoDenormals noDenormals;
     auto totalNumInputChannels  = getTotalNumInputChannels();
     auto totalNumOutputChannels = getTotalNumOutputChannels();
@@ -1353,6 +1381,8 @@ juce::String SPX90_DSPAudioProcessor::getPresetDisplayName (int index0Based) con
         const auto& slot = userPresets[(size_t) uIdx];
         if (slot.isUsed)
         {
+            if (slot.customName.isNotEmpty())
+                return numStr + " " + slot.customName.toUpperCase().substring (0, 14);
             int bIdx = juce::jlimit (0, 29, slot.basePresetIndex);
             juce::String baseShort = factory[(size_t) bIdx].name.substring (3).trim();
             return numStr + " USER:" + baseShort.substring (0, 9);
@@ -1373,7 +1403,7 @@ int SPX90_DSPAudioProcessor::getNextAvailableUserSlot() const
     return 30;
 }
 
-void SPX90_DSPAudioProcessor::storeCurrentToUserSlot (int slotIndex0Based)
+void SPX90_DSPAudioProcessor::storeCurrentToUserSlot (int slotIndex0Based, const juce::String& newName)
 {
     int uIdx = slotIndex0Based - 30;
     if (uIdx < 0 || uIdx >= (int) userPresets.size())
@@ -1385,6 +1415,7 @@ void SPX90_DSPAudioProcessor::storeCurrentToUserSlot (int slotIndex0Based)
     auto& slot = userPresets[(size_t) uIdx];
     slot.isUsed          = true;
     slot.basePresetIndex = baseIdx;
+    if (newName.trim().isNotEmpty()) slot.customName = newName.trim().toUpperCase().substring (0, 14);
     slot.param1          = *apvts.getRawParameterValue ("PARAM_1");
     slot.param2          = *apvts.getRawParameterValue ("PARAM_2");
     slot.balance         = *apvts.getRawParameterValue ("BALANCE");
@@ -1426,6 +1457,7 @@ void SPX90_DSPAudioProcessor::saveUserPresetsToDisk() const
         auto* el = root.createNewChildElement ("SLOT");
         el->setAttribute ("index", i);
         el->setAttribute ("base", s.basePresetIndex);
+        el->setAttribute ("name", s.customName);
         el->setAttribute ("p1", (double) s.param1);
         el->setAttribute ("p2", (double) s.param2);
         el->setAttribute ("bal", (double) s.balance);
@@ -1452,6 +1484,7 @@ void SPX90_DSPAudioProcessor::loadUserPresetsFromDisk()
                 auto& s = userPresets[(size_t) idx];
                 s.isUsed          = true;
                 s.basePresetIndex = juce::jlimit (0, 29, el->getIntAttribute ("base", 0));
+                s.customName      = el->getStringAttribute ("name", {});
                 s.param1          = (float) el->getDoubleAttribute ("p1", 0.5);
                 s.param2          = (float) el->getDoubleAttribute ("p2", 0.5);
                 s.balance         = (float) el->getDoubleAttribute ("bal", 0.5);

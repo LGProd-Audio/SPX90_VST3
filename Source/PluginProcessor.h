@@ -80,6 +80,7 @@ public:
     std::atomic<float> outputLevelL { 0.0f };
     std::atomic<float> outputLevelR { 0.0f };
     std::atomic<float> uiScaleFactor { 1.0f };
+    std::atomic<double> hostBpmAtomic { 120.0 };
 
     // Liste des 30 presets d'usine SPX90 authentiques et formatage LCD
     static const std::vector<SPX90Preset>& getPresets();
@@ -88,13 +89,14 @@ public:
     struct UserPresetSlot {
         bool isUsed = false;
         int basePresetIndex = 0;
+        juce::String customName;
         float param1 = 0.5f;
         float param2 = 0.5f;
         float balance = 0.5f;
         bool vintage12Bit = true;
         bool monoSum = true;
     };
-    void storeCurrentToUserSlot (int slotIndex0Based); // slot 30..98 (affiche 31..99)
+    void storeCurrentToUserSlot (int slotIndex0Based, const juce::String& newName = {}); // slot 30..98 (affiche 31..99)
     bool loadUserSlot (int slotIndex0Based);
     juce::String getPresetDisplayName (int index0Based) const;
     int getNextAvailableUserSlot() const;

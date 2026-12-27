@@ -194,16 +194,41 @@ SPX90_DSPAudioProcessorEditor::SPX90_DSPAudioProcessorEditor (SPX90_DSPAudioProc
         }
         else
         {
-            audioProcessor.storeCurrentToUserSlot (pendingStoreSlot);
+            int slotToSave = pendingStoreSlot;
             isStoreArmed = false;
             storeButton.setToggleState (false, juce::dontSendNotification);
-            refreshPresetComboBox();
-            if (auto* p = audioProcessor.apvts.getParameter ("PRESET"))
-                p->setValueNotifyingHost (p->convertTo0to1 ((float) pendingStoreSlot));
-            lcdLine1 = audioProcessor.getPresetDisplayName (pendingStoreSlot);
-            lcdLine2 = "STORED IN MEM " + juce::String (pendingStoreSlot + 1) + "!";
-            lcdTimeoutCounter = 75;
-            repaint();
+
+            juce::String defaultName = audioProcessor.getPresetDisplayName (slotToSave).substring (3).trim();
+            if (defaultName.startsWith ("USER:") || defaultName.startsWith ("[EMPTY"))
+            {
+                int cur = juce::jlimit (0, 98, static_cast<int> (*audioProcessor.apvts.getRawParameterValue ("PRESET")));
+                int baseIdx = (cur < 30) ? cur : audioProcessor.userPresets[(size_t) (cur - 30)].basePresetIndex;
+                defaultName = SPX90_DSPAudioProcessor::getPresets()[(size_t) baseIdx].name.substring (3).trim();
+            }
+
+            auto* aw = new juce::AlertWindow ("STORE USER MEMORY " + juce::String (slotToSave + 1),
+                                              "Entrez un nom court (14 caracteres max) :",
+                                              juce::MessageBoxIconType::NoIcon);
+            aw->addTextEditor ("presetName", defaultName, "Nom :");
+            aw->addButton ("Enregistrer", 1, juce::KeyPress (juce::KeyPress::returnKey));
+            aw->addButton ("Annuler", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+
+            aw->enterModalState (true, juce::ModalCallbackFunction::create ([this, aw, slotToSave] (int result)
+            {
+                std::unique_ptr<juce::AlertWindow> cleanup (aw);
+                if (result == 1)
+                {
+                    juce::String chosen = aw->getTextEditorContents ("presetName");
+                    audioProcessor.storeCurrentToUserSlot (slotToSave, chosen);
+                    refreshPresetComboBox();
+                    if (auto* p = audioProcessor.apvts.getParameter ("PRESET"))
+                        p->setValueNotifyingHost (p->convertTo0to1 (static_cast<float> (slotToSave)));
+                    lcdLine1 = audioProcessor.getPresetDisplayName (slotToSave);
+                    lcdLine2 = "STORED IN MEM " + juce::String (slotToSave + 1) + "!";
+                    lcdTimeoutCounter = 75;
+                    repaint();
+                }
+            }));
         }
     };
     addAndMakeVisible (storeButton);
@@ -433,7 +458,7 @@ void SPX90_DSPAudioProcessorEditor::timerCallback()
 
     if (isAboutScrolling)
     {
-        const juce::String fullBanner = "                    *** SPX90_DSP v3.3.0 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
+        const juce::String fullBanner = "                    *** SPX90_DSP v3.4.0 - GITHUB: LGPROD-AUDIO - LICENCE GNU GPLV3 - DECEMBRE 2026 ***                    ";
         const int windowWidth = 22;
         int charOffset = aboutScrollTick / 3; // Vitesse fluide (~10 caracteres/sec a 30 Hz)
 
@@ -532,7 +557,7 @@ void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
 
     for (int f = 0; f < 3; ++f)
     {
-        float forkAngle = f * (juce::MathConstants<float>::twoPi / 3.0f);
+        float forkAngle = static_cast<float> (f) * (juce::MathConstants<float>::twoPi / 3.0f);
         juce::Path fork;
         fork.startNewSubPath (0.0f, 2.0f);
         fork.lineTo (0.0f, -emblemRadius + 2.0f);
@@ -578,7 +603,7 @@ void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
 
         for (int step = 0; step <= 10; ++step)
         {
-            float norm = (float)step / 10.0f;
+            float norm = static_cast<float> (step) / 10.0f;
             float angle = startRad + norm * (endRad - startRad);
             bool isMajor = (step % 2 == 0) || (step == 5);
 
