@@ -673,15 +673,20 @@ void SPX90_DSPAudioProcessorEditor::resized()
     int rightPanelX = 606;
     presetSelector.setBounds (scaleRect(rightPanelX, 18, 196, 26));
 
-    int btnW = 62;
-    int btnH = 38;
-    int btnY = 54;
-    paramSelectButton.setBounds (scaleRect(rightPanelX, btnY, btnW, btnH));
-    triggerButton.setBounds     (scaleRect(rightPanelX + btnW + 5, btnY, btnW, btnH));
-    bypassButton.setBounds      (scaleRect(rightPanelX + (btnW + 5) * 2, btnY, btnW, btnH));
-    bit12Button.setBounds       (scaleRect(rightPanelX, 134, btnW, 36));
-    monoSumButton.setBounds     (scaleRect(rightPanelX + btnW + 5, 134, btnW, 36));
-    storeButton.setBounds       (scaleRect(rightPanelX + (btnW + 5) * 2, 134, btnW, 36));
+    // Grille 3x2 compacte (x = 606..739) parfaitement degagee du potentiometre OUTPUT (x = 750)
+    int btnW = 42;
+    int btnGap = 3;
+    int btnH = 36;
+    int btnYTop = 52;
+    int btnYBot = 94;
+
+    paramSelectButton.setBounds (scaleRect(rightPanelX, btnYTop, btnW, btnH));
+    triggerButton.setBounds     (scaleRect(rightPanelX + (btnW + btnGap), btnYTop, btnW, btnH));
+    bypassButton.setBounds      (scaleRect(rightPanelX + (btnW + btnGap) * 2, btnYTop, btnW, btnH));
+
+    bit12Button.setBounds       (scaleRect(rightPanelX, btnYBot, btnW, btnH));
+    monoSumButton.setBounds     (scaleRect(rightPanelX + (btnW + btnGap), btnYBot, btnW, btnH));
+    storeButton.setBounds       (scaleRect(rightPanelX + (btnW + btnGap) * 2, btnYBot, btnW, btnH));
 
     int centerStartX = 298;
     int spacing = 98;
