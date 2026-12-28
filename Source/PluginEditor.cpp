@@ -561,8 +561,13 @@ void SPX90_DSPAudioProcessorEditor::mouseWheelMove (const juce::MouseEvent& even
     }
 }
 
-void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
+void SPX90_DSPAudioProcessorEditor::renderStaticChassisToCache()
 {
+    int w = juce::jmax (1, getWidth());
+    int h = juce::jmax (1, getHeight());
+    cachedChassisImage = juce::Image (juce::Image::RGB, w, h, false);
+    juce::Graphics g (cachedChassisImage);
+
     float uiScale = (float)getWidth() / 920.0f;
     g.addTransform (juce::AffineTransform::scale (uiScale));
 
@@ -677,6 +682,18 @@ void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
     drawKnobScale (param1Knob,     2);
     drawKnobScale (param2Knob,     2);
     drawKnobScale (balanceKnob,    1);
+}
+
+void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    if (cachedChassisImage.isNull() || cachedChassisImage.getWidth() != getWidth() || cachedChassisImage.getHeight() != getHeight())
+        renderStaticChassisToCache();
+
+    g.drawImageAt (cachedChassisImage, 0, 0);
+
+    float uiScale = juce::jmin ((float) getWidth() / 920.0f, (float) getHeight() / 220.0f);
+    g.addTransform (juce::AffineTransform::scale (uiScale));
+
 
     // Ecran LCD vert retro-eclaire
     juce::Rectangle<float> lcdBezel (290.0f, 18.0f, 300.0f, 76.0f);
@@ -697,6 +714,7 @@ void SPX90_DSPAudioProcessorEditor::paint (juce::Graphics& g)
 
 void SPX90_DSPAudioProcessorEditor::resized()
 {
+    cachedChassisImage = juce::Image();
     float uiScale = (float)getWidth() / 920.0f;
     audioProcessor.uiScaleFactor.store(uiScale);
     auto scaleRect = [uiScale](int x, int y, int w, int h) -> juce::Rectangle<int>

@@ -105,6 +105,8 @@ private:
     bool isStoreArmed = false;
     int pendingStoreSlot = 30;
     int lastDisplayedPresetIdx = -1;
+    juce::Image cachedChassisImage;
+    void renderStaticChassisToCache();
     void refreshPresetComboBox();
 
     // Attachments APVTS
